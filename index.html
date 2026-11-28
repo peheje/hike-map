@@ -113,6 +113,8 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .scale i{display:block;height:6px;border:2px solid var(--ink);border-top:0;margin-top:2px}
 .mapwrap{position:relative;order:2;min-height:0}
 .mapwrap #map{position:absolute;inset:0}
+.vk-arrow{pointer-events:none}
+.vk-arrow svg{display:block;overflow:visible}
 .drop[hidden]{display:none}
 .drop{position:fixed;inset:0;z-index:2000;background:color-mix(in srgb,var(--new) 18%,transparent);border:3px dashed var(--new);display:grid;place-items:center;font:700 28px var(--display);color:var(--ink);pointer-events:none}
 .grab{display:none}
@@ -262,6 +264,7 @@ const wmtLayer = L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y
 const trailsLayer = L.layerGroup().addTo(map);
 const routesLayer = L.layerGroup().addTo(map);
 const candLayer = L.layerGroup().addTo(map);
+const arrowsLayer = L.layerGroup().addTo(map);
 
 function zoomClass(){
   // scale bar
@@ -273,9 +276,11 @@ function zoomClass(){
 map.on('zoomend moveend', zoomClass); zoomClass();
 let lastColorKey = '';
 map.on('moveend', () => {
-  if (!S.tracks.length) return;
-  const cols = overlapColors(), key = [...cols].map(([k, v]) => k + v).join('|');
-  if (key !== lastColorKey){ lastColorKey = key; redrawTrails(); }
+  if (S.tracks.length){
+    const cols = overlapColors(), key = [...cols].map(([k, v]) => k + v).join('|');
+    if (key !== lastColorKey){ lastColorKey = key; redrawTrails(); return; }
+  }
+  drawArrows();
 });
 
 /* ---------- geometry helpers ---------- */
@@ -411,9 +416,48 @@ function redrawTrails(){
 }
 function drawCand(){
   candLayer.clearLayers();
-  const c = S.cand; if (!c) return;
-  for (const run of c.runs) L.polyline(run.pts, { renderer, color: run.known ? C.known : C.nw, weight: 5, opacity: 1, lineCap: 'round', interactive: false }).addTo(candLayer);
-  L.circleMarker(c.pts[0], { renderer, radius: 6, color: C.nw, weight: 3, fillColor: C.land, fillOpacity: 1, interactive: false }).addTo(candLayer);
+  const c = S.cand;
+  if (c){
+    for (const run of c.runs) L.polyline(run.pts, { renderer, color: run.known ? C.known : C.nw, weight: 5, opacity: 1, lineCap: 'round', interactive: false }).addTo(candLayer);
+    L.circleMarker(c.pts[0], { renderer, radius: 6, color: C.nw, weight: 3, fillColor: C.land, fillOpacity: 1, interactive: false }).addTo(candLayer);
+  }
+  drawArrows();
+}
+function drawArrows(){
+  arrowsLayer.clearLayers();
+  const c = S.cand, sel = !c && S.selected ? S.byId.get(S.selected) : null;
+  const segs = c ? (c.segs || [c.pts]) : (sel && visible(sel) ? [sel.pts] : null);
+  if (!segs) return;
+  const spacing = innerWidth < 760 ? 90 : 115, minGap = 24;
+  const pad = map.getSize().multiplyBy(0.15);
+  const tl = map.containerPointToLayerPoint([-pad.x, -pad.y]), br = map.containerPointToLayerPoint([map.getSize().x + pad.x, map.getSize().y + pad.y]);
+  const placed = [];
+  for (const pts of segs){
+    if (pts.length < 2) continue;
+    const lp = pts.map(p => map.latLngToLayerPoint(p));
+    const cum = [0];
+    for (let i = 1; i < lp.length; i++) cum.push(cum[i-1] + lp[i-1].distanceTo(lp[i]));
+    const total = cum[cum.length - 1];
+    if (total < spacing * 0.6) continue;
+    const ptAt = dist => {
+      const d = Math.max(0, Math.min(total, dist));
+      let lo = 0, hi = cum.length - 2;
+      while (lo < hi){ const mid = (lo + hi + 1) >> 1; if (cum[mid] <= d) lo = mid; else hi = mid - 1; }
+      const seg = cum[lo+1] - cum[lo], t = seg > 0 ? (d - cum[lo]) / seg : 0;
+      return L.point(lp[lo].x + (lp[lo+1].x - lp[lo].x) * t, lp[lo].y + (lp[lo+1].y - lp[lo].y) * t);
+    };
+    for (let d = spacing * 0.5; d <= total - spacing * 0.35; d += spacing){
+      const p = ptAt(d);
+      if (p.x < tl.x || p.x > br.x || p.y < tl.y || p.y > br.y) continue;
+      if (placed.some(q => Math.hypot(q.x - p.x, q.y - p.y) < minGap)) continue;
+      const a = ptAt(d - 8), b = ptAt(d + 8);
+      if (Math.hypot(b.x - a.x, b.y - a.y) < 1) continue;
+      const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI).toFixed(1);
+      placed.push(p);
+      const html = `<svg width="18" height="14" viewBox="0 0 18 14" style="transform:rotate(${deg}deg)"><path d="M4.5 2.5 L12.5 7 L4.5 11.5" fill="none" stroke="rgba(37,52,45,.88)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 2.5 L12.5 7 L4.5 11.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      L.marker(map.layerPointToLatLng(p), { interactive: false, keyboard: false, icon: L.divIcon({ className: 'vk-arrow', html, iconSize: [18, 14], iconAnchor: [9, 7] }) }).addTo(arrowsLayer);
+    }
+  }
 }
 const fmtDate = d => { if (!d) return ''; const [y,m,dd] = d.split('-'); return `${+dd}. ${MONTHS[+m-1]} ${y}`; };
 const fmtDur = m => m == null ? '–' : (m >= 60 ? `${Math.floor(m/60)} t ${m%60} min` : `${m} min`);
