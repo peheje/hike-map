@@ -122,7 +122,7 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .vk-pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sel);color:#fff;font:700 13px/1 var(--display);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .vk-pin.via{background:var(--ink);color:var(--paper)}
 .vk-pin.cut{background:var(--new);color:#fff}
-.timeline{position:absolute;left:12px;right:12px;bottom:12px;z-index:650;background:color-mix(in srgb,var(--paper) 95%,transparent);backdrop-filter:blur(6px);border:1px solid var(--rule);border-radius:10px;padding:10px 14px 9px;box-shadow:0 4px 18px rgba(0,0,0,.18);display:grid;gap:6px;max-width:680px;margin:0 auto}
+.timeline{position:absolute;left:16px;right:16px;bottom:12px;z-index:650;background:color-mix(in srgb,var(--paper) 95%,transparent);backdrop-filter:blur(6px);border:1px solid var(--rule);border-radius:10px;padding:10px 14px 9px;box-shadow:0 4px 18px rgba(0,0,0,.18);display:grid;gap:6px;max-width:1280px;margin:0 auto}
 .tl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tl-info{font-size:13px;font-weight:600;color:var(--ink)}
 .tl-actions{display:flex;gap:6px;flex-wrap:wrap}
@@ -134,6 +134,8 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .tl-track input[type="range"]{position:absolute;inset:0;width:100%;margin:0;background:transparent;pointer-events:none;-webkit-appearance:none;appearance:none}
 .tl-track input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;pointer-events:auto;cursor:ew-resize;width:20px;height:20px;border-radius:50%;background:var(--sel);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .tl-track input[type="range"]::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:20px;height:20px;border-radius:50%;background:var(--sel);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#tlA{z-index:3}
+#tlB{z-index:2}
 #tlB::-webkit-slider-thumb{background:var(--new)}
 #tlB::-moz-range-thumb{background:var(--new)}
 .tl-scale{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);gap:8px;flex-wrap:wrap}
@@ -141,7 +143,8 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .tl-step{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink)}
 .tl-step b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--sel);color:#fff;font:700 11px/1 var(--display)}
 .tl-step.b b{background:var(--new)}
-.tl-step button{padding:3px 8px;font-size:13px;line-height:1;border-color:var(--rule);background:var(--land)}
+.tl-step button,.tl-swap{padding:3px 8px;font-size:13px;line-height:1;border-color:var(--rule);background:var(--land)}
+.tl-swap{font-size:11px;padding:4px 8px}
 .tl-dbg{border-top:1px solid var(--rule);padding-top:6px;display:grid;gap:5px}
 .tl-dbg-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
 .tl-dbg-head button{padding:3px 8px;font-size:11px}
@@ -233,6 +236,7 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
         <span id="tlMin">0,0 km</span>
         <div class="tl-nudge">
           <span class="tl-step a"><b>A</b><button type="button" data-step="a:-1" aria-label="A ét punkt tilbage">‹</button><button type="button" data-step="a:1" aria-label="A ét punkt frem">›</button></span>
+          <button type="button" id="tlSwapAB" class="tl-swap" title="Byt rundt på A og B">A ⇄ B</button>
           <span class="tl-step b"><b>B</b><button type="button" data-step="b:-1" aria-label="B ét punkt tilbage">‹</button><button type="button" data-step="b:1" aria-label="B ét punkt frem">›</button></span>
         </div>
         <span id="tlMax"></span>
@@ -714,7 +718,7 @@ function exportGpx(c){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-const EDIT = { active: false, a: 0, b: 0, wrap: false, cum: [], busy: false, err: '', suggest: null, undo: new Map(), dbgOpen: false, dbgLog: [] };
+const EDIT = { active: false, a: 0, b: 0, wrap: false, mids: [], cum: [], busy: false, err: '', suggest: null, undo: new Map(), dbgOpen: false, dbgLog: [] };
 function fmtPt(p){ return p ? `[${p[0].toFixed(5)},${p[1].toFixed(5)}]` : 'null'; }
 function editDbg(msg){
   const t = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -746,7 +750,7 @@ function renderEditDebug(){
   out.scrollTop = out.scrollHeight;
 }
 function updateMapCursor(){
-  map.getContainer().classList.toggle('picking', GEN.picking);
+  map.getContainer().classList.toggle('picking', GEN.picking || EDIT.active);
 }
 function cumulativeMeters(pts){
   const cum = [0];
@@ -795,19 +799,24 @@ function renderTimeline(){
   const selKm = EDIT.wrap
     ? (cum[lo] + (cum[maxIdx] - cum[hi])) / 1000
     : (cum[hi] - cum[lo]) / 1000;
-  const canCut = !EDIT.busy && hi > lo && (EDIT.wrap ? (hi - lo) >= 2 : (hi - lo) < maxIdx - 1);
+  const hasMids = EDIT.mids.length > 0;
+  const canCut = !EDIT.busy && (hasMids || (hi > lo && (EDIT.wrap ? (hi - lo) >= 2 : (hi - lo) < maxIdx - 1)));
   const isLoop = hav(pts[0], pts[maxIdx]) < 150;
   $('tlCut').disabled = !canCut;
-  $('tlCut').textContent = EDIT.busy ? 'Klipper…' : 'Klip ud';
+  $('tlCut').textContent = EDIT.busy
+    ? (hasMids ? 'Syr omvej…' : 'Klipper…')
+    : (hasMids ? `Sy omvej (${EDIT.mids.length})` : 'Klip ud');
   $('tlSetStart').disabled = EDIT.busy || !isLoop || EDIT.a <= 0 || EDIT.a >= maxIdx;
   $('tlFindP').disabled = EDIT.busy || !isLoop;
-  $('tlUndo').disabled = EDIT.busy || !undoN;
-  $('tlUndo').textContent = undoN ? `Fortryd (${undoN})` : 'Fortryd';
+  $('tlUndo').disabled = EDIT.busy || (!hasMids && !undoN);
+  $('tlUndo').textContent = hasMids ? 'Fortryd punkt' : (undoN ? `Fortryd (${undoN})` : 'Fortryd');
   $('tlInfo').textContent = EDIT.busy
     ? 'Syr ruten sammen…'
-    : hi > lo
-      ? `A: ${nf1.format(cum[EDIT.a] / 1000)} km · B: ${nf1.format(cum[EDIT.b] / 1000)} km · ${nf1.format(selKm)} km valgt${EDIT.wrap ? ' (over start)' : ''}`
-      : 'Træk i A og B på tidslinjen for at markere det stykke der skal klippes ud';
+    : hasMids
+      ? `Omvej A → ${EDIT.mids.length} ${EDIT.mids.length === 1 ? 'punkt' : 'punkter'} → B · klik flere på kortet eller tryk “Sy omvej”`
+      : hi > lo
+        ? `A: ${nf1.format(cum[EDIT.a] / 1000)} km · B: ${nf1.format(cum[EDIT.b] / 1000)} km · ${nf1.format(selKm)} km valgt${EDIT.wrap ? ' (over start)' : ''} · klik kortet for omvej`
+        : 'Træk A og B for at klippe — eller klik på kortet for at tegne en omvej fra A til B';
   $('tlErr').textContent = EDIT.err || '';
   const sug = $('tlSuggest');
   if (EDIT.suggest){
@@ -829,6 +838,21 @@ function renderTimeline(){
     const hiSeg = EDIT.wrap ? [...pts.slice(hi), ...pts.slice(0, lo + 1)] : pts.slice(lo, hi + 1);
     L.polyline(hiSeg, { renderer, color: '#ffd43b', weight: 8, opacity: 0.85, interactive: false }).addTo(editLayer);
   }
+  if (EDIT.mids.length){
+    const preview = [pts[EDIT.a], ...EDIT.mids.map(p => [p.lat, p.lng]), pts[EDIT.b]];
+    L.polyline(preview, { renderer, color: C.sel, weight: 3.5, opacity: 0.95, dashArray: '6 5', interactive: false }).addTo(editLayer);
+    EDIT.mids.forEach((p, idx) => {
+      const m = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: '', html: `<div class="vk-pin via">${idx + 1}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+        draggable: true,
+      });
+      m.bindTooltip(`Punkt ${idx + 1} (træk for at flytte · klik for at slette)`, { direction: 'top', offset: [0, -10] });
+      m.on('dragend', () => { const ll = m.getLatLng(); EDIT.mids[idx] = { lat: ll.lat, lng: ll.lng }; renderTimeline(); });
+      m.on('click', e => { L.DomEvent.stopPropagation(e); EDIT.mids.splice(idx, 1); renderTimeline(); });
+      m.on('contextmenu', e => { L.DomEvent.stopPropagation(e); EDIT.mids.splice(idx, 1); renderTimeline(); });
+      m.addTo(editLayer);
+    });
+  }
   L.marker(pts[EDIT.a], {
     icon: L.divIcon({ className: '', html: '<div class="vk-pin">A</div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
     interactive: false,
@@ -844,6 +868,7 @@ function renderTimeline(){
 function setEditMode(on){
   EDIT.active = !!on;
   EDIT.wrap = false;
+  EDIT.mids = [];
   EDIT.err = '';
   EDIT.suggest = null;
   if (EDIT.active && GEN.picking) setGenPicking(false);
@@ -877,8 +902,15 @@ function applyRoutePts(newPts, pushUndo, anchorIdx){
   redrawTrails(); drawRoutes(); renderRoutes(); renderCompare(); renderTimeline(); saveUiState();
 }
 function undoRouteEdit(){
+  if (EDIT.busy) return;
+  if (EDIT.mids.length){
+    EDIT.mids.pop();
+    EDIT.err = '';
+    renderTimeline();
+    return;
+  }
   const c = S.cand;
-  if (!c || !c.genId || EDIT.busy) return;
+  if (!c || !c.genId) return;
   const stack = EDIT.undo.get(c.genId);
   if (!stack || !stack.length) return;
   const prevPts = stack.pop();
@@ -890,6 +922,37 @@ async function cutTimelineRange(){
   if (!EDIT.active || EDIT.busy || !c || !c.genId || !c.pts?.length) return;
   EDIT.busy = true; EDIT.err = ''; EDIT.suggest = null; renderTimeline();
   try {
+    // Manual detour mode: route A -> 1 -> 2 -> ... -> B and splice into the route
+    if (EDIT.mids.length){
+      const orsKey = await ensureOrsKey();
+      if (!orsKey) throw new Error('Log ind med Google for at sy omvej via OpenRouteService.');
+      GEN.orsPromise ??= import('./js/ors.js?v=14');
+      const { routeOrsSegment } = await GEN.orsPromise;
+      const pts = c.pts;
+      const lo = Math.min(EDIT.a, EDIT.b), hi = Math.max(EDIT.a, EDIT.b);
+      const ptLo = { lat: pts[lo][0], lng: pts[lo][1] };
+      const ptHi = { lat: pts[hi][0], lng: pts[hi][1] };
+      let waypoints, newPts, anchorIdx;
+      if (EDIT.wrap && hi > lo){
+        const mids = EDIT.a >= EDIT.b ? EDIT.mids : EDIT.mids.slice().reverse();
+        waypoints = [ptHi, ...mids, ptLo];
+        const patch = await routeOrsSegment(orsKey, waypoints, undefined, null, msg => editDbg(msg), { preferShortest: false });
+        newPts = [...pts.slice(lo, hi), ...patch];
+        anchorIdx = 0;
+      } else {
+        const mids = EDIT.a <= EDIT.b ? EDIT.mids : EDIT.mids.slice().reverse();
+        waypoints = [ptLo, ...mids, ptHi];
+        const patch = await routeOrsSegment(orsKey, waypoints, undefined, null, msg => editDbg(msg), { preferShortest: false });
+        newPts = [...pts.slice(0, lo), ...patch, ...pts.slice(hi + 1)];
+        anchorIdx = lo;
+      }
+      editDbg(`DETOUR-SPLICE: mids=${EDIT.mids.length} wrap=${EDIT.wrap} lo=${lo}..hi=${hi} -> newPts=${newPts.length}`);
+      EDIT.mids = [];
+      EDIT.wrap = false;
+      applyRoutePts(newPts, true, anchorIdx);
+      return;
+    }
+
     GEN.cutPromise ??= import('./js/routeCut.js?v=2');
     const { cutRouteRange } = await GEN.cutPromise;
     const res = await cutRouteRange(c.pts, EDIT.a, EDIT.b, {
@@ -898,7 +961,7 @@ async function cutTimelineRange(){
       routeSegment: async (waypoints, avoidPts, onDebug) => {
         const orsKey = await ensureOrsKey();
         if (!orsKey) throw new Error('Log ind med Google for at sy stykker sammen via OpenRouteService.');
-        GEN.orsPromise ??= import('./js/ors.js?v=13');
+        GEN.orsPromise ??= import('./js/ors.js?v=14');
         const { routeOrsSegment } = await GEN.orsPromise;
         return routeOrsSegment(orsKey, waypoints, undefined, avoidPts, onDebug);
       },
@@ -959,6 +1022,12 @@ $('timeline').addEventListener('click', e => {
   EDIT.err = ''; EDIT.suggest = null;
   renderTimeline();
 });
+$('tlSwapAB').addEventListener('click', () => {
+  if (EDIT.busy) return;
+  [EDIT.a, EDIT.b] = [EDIT.b, EDIT.a];
+  EDIT.err = ''; EDIT.suggest = null;
+  renderTimeline();
+});
 $('tlCut').addEventListener('click', cutTimelineRange);
 $('tlWrap').addEventListener('click', () => { EDIT.wrap = !EDIT.wrap; EDIT.err = ''; EDIT.suggest = null; renderTimeline(); });
 $('tlSetStart').addEventListener('click', () => {
@@ -979,7 +1048,7 @@ $('tlFindP').addEventListener('click', async () => {
   try {
     const orsKey = await ensureOrsKey();
     if (!orsKey) throw new Error('Log ind med Google for at bruge P-start.');
-    GEN.orsPromise ??= import('./js/ors.js?v=13');
+    GEN.orsPromise ??= import('./js/ors.js?v=14');
     const { findNearestParkingStart } = await GEN.orsPromise;
     const hit = await findNearestParkingStart(c.pts, orsKey);
     if (!hit){
@@ -1270,7 +1339,7 @@ async function runGenerator(){
     let built = [];
 
     if (orsKey){
-      GEN.orsPromise ??= import('./js/ors.js?v=13');
+      GEN.orsPromise ??= import('./js/ors.js?v=14');
       const { generateOrsHikes, generateAreaOrsHikes } = await GEN.orsPromise;
       const b = map.getBounds();
       const result = areaMode
@@ -1374,6 +1443,12 @@ async function runGenerator(){
   }
 }
 map.on('click', e => {
+  if (EDIT.active && !EDIT.busy && S.cand?.genId){
+    EDIT.mids.push({ lat: e.latlng.lat, lng: e.latlng.lng });
+    EDIT.err = ''; EDIT.suggest = null;
+    renderTimeline();
+    return;
+  }
   if (!GEN.picking) return;
   const pt = { lat: e.latlng.lat, lng: e.latlng.lng };
   if (!GEN.start) GEN.start = pt;

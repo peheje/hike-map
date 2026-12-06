@@ -221,7 +221,7 @@ function buildAvoidPolygons(avoidPts, startPt, endPt) {
   };
 }
 
-export async function routeOrsSegment(apiKey, waypoints, signal, avoidPts = null, onDebug = null) {
+export async function routeOrsSegment(apiKey, waypoints, signal, avoidPts = null, onDebug = null, { preferShortest = true } = {}) {
   if (!apiKey) throw new Error("Mangler HeiGIT API-nøgle.");
   if (!Array.isArray(waypoints) || waypoints.length < 2) {
     throw new Error("Kræver mindst to punkter.");
@@ -240,7 +240,7 @@ export async function routeOrsSegment(apiKey, waypoints, signal, avoidPts = null
   }
   const maxSaneM = Math.max(oldSpanM * 2.5, directM * 4 + 350);
   const avoidPolys = buildAvoidPolygons(avoidPts, waypoints[0], waypoints[waypoints.length - 1]);
-  onDebug?.(`ORS avoidPoly=${avoidPolys ? "1 apex box" : "none"} maxSane=${Math.round(maxSaneM)}m`);
+  if (avoidPts) onDebug?.(`ORS avoidPoly=${avoidPolys ? "1 apex box" : "none"} maxSane=${Math.round(maxSaneM)}m`);
 
   if (avoidPolys) {
     try {
@@ -266,17 +266,15 @@ export async function routeOrsSegment(apiKey, waypoints, signal, avoidPts = null
     }
   }
 
-  const route = await requestOrsRoute(
-    apiKey,
-    {
-      coordinates: coords,
-      preference: "shortest",
-      elevation: false,
-      instructions: false,
-    },
-    signal,
-  );
-  onDebug?.(`ORS shortest OK: ${route.pts.length} pts, ${Math.round(route.distanceKm * 1000)}m`);
+  const body = {
+    coordinates: coords,
+    elevation: false,
+    instructions: false,
+    options: { avoid_features: ["ferries"] },
+  };
+  if (preferShortest) body.preference = "shortest";
+  const route = await requestOrsRoute(apiKey, body, signal);
+  onDebug?.(`ORS ${preferShortest ? "shortest" : "hiking"} OK: ${route.pts.length} pts, ${Math.round(route.distanceKm * 1000)}m`);
   return route.pts;
 }
 
