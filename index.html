@@ -757,6 +757,25 @@ function cumulativeMeters(pts){
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1], pts[i]));
   return cum;
 }
+function snapRouteIndex(pts, ll, currentIdx){
+  const target = [ll.lat, ll.lng];
+  let minD = Infinity;
+  const dists = new Float64Array(pts.length);
+  for (let i = 0; i < pts.length; i++){
+    const d = hav(pts[i], target);
+    dists[i] = d;
+    if (d < minD) minD = d;
+  }
+  const thresh = minD + 12;
+  let best = 0, bestGap = Infinity;
+  for (let i = 0; i < pts.length; i++){
+    if (dists[i] <= thresh){
+      const gap = Math.abs(i - currentIdx);
+      if (gap < bestGap){ bestGap = gap; best = i; }
+    }
+  }
+  return best;
+}
 function renderTimeline(){
   const tl = $('timeline'), c = S.cand;
   const undoN = c?.genId ? (EDIT.undo.get(c.genId)?.length || 0) : 0;
@@ -768,79 +787,88 @@ function renderTimeline(){
   const pts = c.pts, maxIdx = pts.length - 1;
   if (EDIT.cum.length !== pts.length) EDIT.cum = cumulativeMeters(pts);
   const cum = EDIT.cum, totalKm = cum[maxIdx] / 1000;
-  EDIT.a = Math.max(0, Math.min(maxIdx, EDIT.a));
-  EDIT.b = Math.max(0, Math.min(maxIdx, EDIT.b));
-  const lo = Math.min(EDIT.a, EDIT.b), hi = Math.max(EDIT.a, EDIT.b);
 
-  const inA = $('tlA'), inB = $('tlB');
-  inA.max = String(maxIdx); inB.max = String(maxIdx);
-  inA.value = String(EDIT.a); inB.value = String(EDIT.b);
-  inA.disabled = EDIT.busy; inB.disabled = EDIT.busy;
+  let hiLine = null, previewLine = null;
+  function syncBar(){
+    EDIT.a = Math.max(0, Math.min(maxIdx, EDIT.a));
+    EDIT.b = Math.max(0, Math.min(maxIdx, EDIT.b));
+    const lo = Math.min(EDIT.a, EDIT.b), hi = Math.max(EDIT.a, EDIT.b);
 
-  const pLo = maxIdx ? (100 * lo / maxIdx) : 0;
-  const pHi = maxIdx ? (100 * hi / maxIdx) : 0;
-  if (EDIT.wrap && hi > lo){
-    $('tlSel').style.left = '0%';
-    $('tlSel').style.width = pLo + '%';
-    $('tlSel2').hidden = false;
-    $('tlSel2').style.left = pHi + '%';
-    $('tlSel2').style.width = Math.max(0, 100 - pHi) + '%';
-  } else {
-    $('tlSel').style.left = pLo + '%';
-    $('tlSel').style.width = Math.max(0, pHi - pLo) + '%';
-    $('tlSel2').hidden = true;
-  }
-  $('tlWrap').setAttribute('aria-pressed', String(EDIT.wrap));
-  $('tlWrap').disabled = EDIT.busy;
-  $('tlMin').textContent = '0,0 km';
-  $('tlMax').textContent = `${nf1.format(totalKm)} km`;
-  $('timeline').querySelectorAll('button[data-step]').forEach(btn => { btn.disabled = EDIT.busy; });
+    const inA = $('tlA'), inB = $('tlB');
+    inA.max = String(maxIdx); inB.max = String(maxIdx);
+    inA.value = String(EDIT.a); inB.value = String(EDIT.b);
+    inA.disabled = EDIT.busy; inB.disabled = EDIT.busy;
 
-  const selKm = EDIT.wrap
-    ? (cum[lo] + (cum[maxIdx] - cum[hi])) / 1000
-    : (cum[hi] - cum[lo]) / 1000;
-  const hasMids = EDIT.mids.length > 0;
-  const canCut = !EDIT.busy && (hasMids || (hi > lo && (EDIT.wrap ? (hi - lo) >= 2 : (hi - lo) < maxIdx - 1)));
-  const isLoop = hav(pts[0], pts[maxIdx]) < 150;
-  $('tlCut').disabled = !canCut;
-  $('tlCut').textContent = EDIT.busy
-    ? (hasMids ? 'Syr omvej…' : 'Klipper…')
-    : (hasMids ? `Sy omvej (${EDIT.mids.length})` : 'Klip ud');
-  $('tlSetStart').disabled = EDIT.busy || !isLoop || EDIT.a <= 0 || EDIT.a >= maxIdx;
-  $('tlFindP').disabled = EDIT.busy || !isLoop;
-  $('tlUndo').disabled = EDIT.busy || (!hasMids && !undoN);
-  $('tlUndo').textContent = hasMids ? 'Fortryd punkt' : (undoN ? `Fortryd (${undoN})` : 'Fortryd');
-  $('tlInfo').textContent = EDIT.busy
-    ? 'Syr ruten sammen…'
-    : hasMids
-      ? `Omvej A → ${EDIT.mids.length} ${EDIT.mids.length === 1 ? 'punkt' : 'punkter'} → B · klik flere på kortet eller tryk “Sy omvej”`
-      : hi > lo
-        ? `A: ${nf1.format(cum[EDIT.a] / 1000)} km · B: ${nf1.format(cum[EDIT.b] / 1000)} km · ${nf1.format(selKm)} km valgt${EDIT.wrap ? ' (over start)' : ''} · klik kortet for omvej`
-        : 'Træk A og B for at klippe — eller klik på kortet for at tegne en omvej fra A til B';
-  $('tlErr').textContent = EDIT.err || '';
-  const sug = $('tlSuggest');
-  if (EDIT.suggest){
-    sug.hidden = false;
-    const btns = [];
-    if (EDIT.suggest.loop){
-      btns.push(`<button type="button" id="tlUseSuggest">${esc(EDIT.suggest.loop.label)}</button>`);
+    const pLo = maxIdx ? (100 * lo / maxIdx) : 0;
+    const pHi = maxIdx ? (100 * hi / maxIdx) : 0;
+    if (EDIT.wrap && hi > lo){
+      $('tlSel').style.left = '0%';
+      $('tlSel').style.width = pLo + '%';
+      $('tlSel2').hidden = false;
+      $('tlSel2').style.left = pHi + '%';
+      $('tlSel2').style.width = Math.max(0, 100 - pHi) + '%';
+    } else {
+      $('tlSel').style.left = pLo + '%';
+      $('tlSel').style.width = Math.max(0, pHi - pLo) + '%';
+      $('tlSel2').hidden = true;
     }
-    if (EDIT.suggest.direct){
-      btns.push(`<button type="button" id="tlDirectCut">Forbind i lige linje (${EDIT.suggest.direct.m} m)</button>`);
+    $('tlWrap').setAttribute('aria-pressed', String(EDIT.wrap));
+    $('tlWrap').disabled = EDIT.busy;
+    $('tlMin').textContent = '0,0 km';
+    $('tlMax').textContent = `${nf1.format(totalKm)} km`;
+    $('timeline').querySelectorAll('button[data-step]').forEach(btn => { btn.disabled = EDIT.busy; });
+
+    const selKm = EDIT.wrap
+      ? (cum[lo] + (cum[maxIdx] - cum[hi])) / 1000
+      : (cum[hi] - cum[lo]) / 1000;
+    const hasMids = EDIT.mids.length > 0;
+    const canCut = !EDIT.busy && (hasMids || (hi > lo && (EDIT.wrap ? (hi - lo) >= 2 : (hi - lo) < maxIdx - 1)));
+    const isLoop = hav(pts[0], pts[maxIdx]) < 150;
+    $('tlCut').disabled = !canCut;
+    $('tlCut').textContent = EDIT.busy
+      ? (hasMids ? 'Syr omvej…' : 'Klipper…')
+      : (hasMids ? `Sy omvej (${EDIT.mids.length})` : 'Klip ud');
+    $('tlSetStart').disabled = EDIT.busy || !isLoop || EDIT.a <= 0 || EDIT.a >= maxIdx;
+    $('tlFindP').disabled = EDIT.busy || !isLoop;
+    $('tlUndo').disabled = EDIT.busy || (!hasMids && !undoN);
+    $('tlUndo').textContent = hasMids ? 'Fortryd punkt' : (undoN ? `Fortryd (${undoN})` : 'Fortryd');
+    $('tlInfo').textContent = EDIT.busy
+      ? 'Syr ruten sammen…'
+      : hasMids
+        ? `Omvej A → ${EDIT.mids.length} ${EDIT.mids.length === 1 ? 'punkt' : 'punkter'} → B · klik flere på kortet eller tryk “Sy omvej”`
+        : hi > lo
+          ? `A: ${nf1.format(cum[EDIT.a] / 1000)} km · B: ${nf1.format(cum[EDIT.b] / 1000)} km · ${nf1.format(selKm)} km valgt${EDIT.wrap ? ' (over start)' : ''} · klik kortet for omvej`
+          : 'Træk A og B på tidslinjen eller kortet — eller klik på kortet for en omvej';
+    $('tlErr').textContent = EDIT.err || '';
+    const sug = $('tlSuggest');
+    if (EDIT.suggest){
+      sug.hidden = false;
+      const btns = [];
+      if (EDIT.suggest.loop){
+        btns.push(`<button type="button" id="tlUseSuggest">${esc(EDIT.suggest.loop.label)}</button>`);
+      }
+      if (EDIT.suggest.direct){
+        btns.push(`<button type="button" id="tlDirectCut">Forbind i lige linje (${EDIT.suggest.direct.m} m)</button>`);
+      }
+      sug.innerHTML = btns.join('');
+    } else {
+      sug.hidden = true;
+      sug.innerHTML = '';
     }
-    sug.innerHTML = btns.join('');
-  } else {
-    sug.hidden = true;
-    sug.innerHTML = '';
+    if (hiLine){
+      hiLine.setLatLngs(hi > lo ? (EDIT.wrap ? [...pts.slice(hi), ...pts.slice(0, lo + 1)] : pts.slice(lo, hi + 1)) : []);
+    }
+    if (previewLine){
+      previewLine.setLatLngs(EDIT.mids.length ? [pts[EDIT.a], ...EDIT.mids.map(p => [p.lat, p.lng]), pts[EDIT.b]] : []);
+    }
+    renderEditDebug();
   }
 
-  if (hi > lo){
-    const hiSeg = EDIT.wrap ? [...pts.slice(hi), ...pts.slice(0, lo + 1)] : pts.slice(lo, hi + 1);
-    L.polyline(hiSeg, { renderer, color: '#ffd43b', weight: 8, opacity: 0.85, interactive: false }).addTo(editLayer);
-  }
+  hiLine = L.polyline([], { renderer, color: '#ffd43b', weight: 8, opacity: 0.85, interactive: false }).addTo(editLayer);
+  previewLine = L.polyline([], { renderer, color: C.sel, weight: 3.5, opacity: 0.95, dashArray: '6 5', interactive: false }).addTo(editLayer);
+  syncBar();
+
   if (EDIT.mids.length){
-    const preview = [pts[EDIT.a], ...EDIT.mids.map(p => [p.lat, p.lng]), pts[EDIT.b]];
-    L.polyline(preview, { renderer, color: C.sel, weight: 3.5, opacity: 0.95, dashArray: '6 5', interactive: false }).addTo(editLayer);
     EDIT.mids.forEach((p, idx) => {
       const m = L.marker([p.lat, p.lng], {
         icon: L.divIcon({ className: '', html: `<div class="vk-pin via">${idx + 1}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
@@ -853,17 +881,29 @@ function renderTimeline(){
       m.addTo(editLayer);
     });
   }
-  L.marker(pts[EDIT.a], {
-    icon: L.divIcon({ className: '', html: '<div class="vk-pin">A</div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
-    interactive: false,
-  }).addTo(editLayer);
+
+  const addEndpointMarker = (which, label, cls, zOff) => {
+    const m = L.marker(pts[EDIT[which]], {
+      icon: L.divIcon({ className: '', html: `<div class="vk-pin${cls ? ' ' + cls : ''}">${label}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+      draggable: !EDIT.busy,
+      zIndexOffset: zOff,
+    });
+    m.bindTooltip(`${label} (træk langs ruten)`, { direction: 'top', offset: [0, -10] });
+    m.on('click', e => L.DomEvent.stopPropagation(e));
+    m.on('drag', () => {
+      const idx = snapRouteIndex(pts, m.getLatLng(), EDIT[which]);
+      EDIT[which] = idx;
+      EDIT.err = ''; EDIT.suggest = null;
+      m.setLatLng(pts[idx]);
+      syncBar();
+    });
+    m.on('dragend', () => renderTimeline());
+    m.addTo(editLayer);
+  };
+  addEndpointMarker('a', 'A', '', 200);
   if (EDIT.b !== EDIT.a){
-    L.marker(pts[EDIT.b], {
-      icon: L.divIcon({ className: '', html: '<div class="vk-pin cut">B</div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
-      interactive: false,
-    }).addTo(editLayer);
+    addEndpointMarker('b', 'B', 'cut', 100);
   }
-  renderEditDebug();
 }
 function setEditMode(on){
   EDIT.active = !!on;
