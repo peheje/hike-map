@@ -215,6 +215,8 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
         <div class="tl-actions">
           <button class="primary" type="button" id="tlCut" disabled>Klip ud</button>
           <button type="button" id="tlWrap" aria-pressed="false" title="Markér stykket henover start/slut i stedet for imellem A og B">⇄ Over start</button>
+          <button type="button" id="tlSetStart" disabled title="Flyt rundturens startpunkt hen til A">↻ Start ved A</button>
+          <button type="button" id="tlFindP" disabled title="Find nærmeste offentlige P-plads langs rundturen og flyt start derhen">P-start</button>
           <button type="button" id="tlUndo" disabled>Fortryd</button>
           <button type="button" id="tlDbgBtn" aria-pressed="false">Debug</button>
           <button type="button" id="tlClose">Færdig</button>
@@ -794,8 +796,11 @@ function renderTimeline(){
     ? (cum[lo] + (cum[maxIdx] - cum[hi])) / 1000
     : (cum[hi] - cum[lo]) / 1000;
   const canCut = !EDIT.busy && hi > lo && (EDIT.wrap ? (hi - lo) >= 2 : (hi - lo) < maxIdx - 1);
+  const isLoop = hav(pts[0], pts[maxIdx]) < 150;
   $('tlCut').disabled = !canCut;
   $('tlCut').textContent = EDIT.busy ? 'Klipper…' : 'Klip ud';
+  $('tlSetStart').disabled = EDIT.busy || !isLoop || EDIT.a <= 0 || EDIT.a >= maxIdx;
+  $('tlFindP').disabled = EDIT.busy || !isLoop;
   $('tlUndo').disabled = EDIT.busy || !undoN;
   $('tlUndo').textContent = undoN ? `Fortryd (${undoN})` : 'Fortryd';
   $('tlInfo').textContent = EDIT.busy
@@ -893,7 +898,7 @@ async function cutTimelineRange(){
       routeSegment: async (waypoints, avoidPts, onDebug) => {
         const orsKey = await ensureOrsKey();
         if (!orsKey) throw new Error('Log ind med Google for at sy stykker sammen via OpenRouteService.');
-        GEN.orsPromise ??= import('./js/ors.js?v=6');
+        GEN.orsPromise ??= import('./js/ors.js?v=11');
         const { routeOrsSegment } = await GEN.orsPromise;
         return routeOrsSegment(orsKey, waypoints, undefined, avoidPts, onDebug);
       },
@@ -956,6 +961,45 @@ $('timeline').addEventListener('click', e => {
 });
 $('tlCut').addEventListener('click', cutTimelineRange);
 $('tlWrap').addEventListener('click', () => { EDIT.wrap = !EDIT.wrap; EDIT.err = ''; EDIT.suggest = null; renderTimeline(); });
+$('tlSetStart').addEventListener('click', () => {
+  const c = S.cand;
+  if (!EDIT.active || EDIT.busy || !c?.genId || !c.pts?.length) return;
+  const pts = c.pts, maxIdx = pts.length - 1, a = EDIT.a;
+  if (a <= 0 || a >= maxIdx || hav(pts[0], pts[maxIdx]) >= 150) return;
+  const newPts = [...pts.slice(a), ...pts.slice(1, a + 1)];
+  EDIT.wrap = false; EDIT.err = ''; EDIT.suggest = null;
+  editDbg(`ROTATE-START: moved start to idx ${a} (${fmtPt(pts[a])})`);
+  applyRoutePts(newPts, true, 0);
+});
+$('tlFindP').addEventListener('click', async () => {
+  const c = S.cand;
+  if (!EDIT.active || EDIT.busy || !c?.genId || !c.pts?.length) return;
+  if (hav(c.pts[0], c.pts[c.pts.length - 1]) >= 150) return;
+  EDIT.busy = true; EDIT.err = ''; EDIT.suggest = null; renderTimeline();
+  try {
+    const orsKey = await ensureOrsKey();
+    if (!orsKey) throw new Error('Log ind med Google for at bruge P-start.');
+    GEN.orsPromise ??= import('./js/ors.js?v=11');
+    const { findNearestParkingStart } = await GEN.orsPromise;
+    const hit = await findNearestParkingStart(c.pts, orsKey);
+    if (!hit){
+      EDIT.err = 'Ingen P-plads fundet inden for 250 m af ruten — træk A og brug “↻ Start ved A” i stedet.';
+      editDbg('FIND-P: none found within 250m');
+      return;
+    }
+    c.startLabel = hit.startLabel;
+    c.title = `Start: ${hit.startLabel}`;
+    EDIT.wrap = false;
+    editDbg(`FIND-P: snapped to ${hit.startLabel} (idx=${hit.idx}, ${hit.distM}m from route)`);
+    applyRoutePts(hit.pts, true, 0);
+  } catch (err) {
+    EDIT.err = err?.message || String(err);
+    editDbg(`FIND-P ERROR: ${EDIT.err}`);
+  } finally {
+    EDIT.busy = false;
+    renderTimeline();
+  }
+});
 $('tlUndo').addEventListener('click', undoRouteEdit);
 $('tlClose').addEventListener('click', () => setEditMode(false));
 $('tlDbgBtn').addEventListener('click', () => { EDIT.dbgOpen = !EDIT.dbgOpen; renderEditDebug(); });
@@ -1005,7 +1049,7 @@ function compareCardHtml(c){
       <div class="actions">
         ${!c.skipId && c.b64 ? `<button class="primary" type="button" id="save" ${S.token ? '' : 'disabled'}>Gem i Drive</button>` : ''}
         ${!c.skipId && !c.b64 ? `<button class="primary" type="button" id="dlGpx">Download GPX</button>` : ''}
-        ${c.genId ? `<button type="button" id="editToggle" aria-pressed="${EDIT.active}">${EDIT.active ? 'Luk klipper' : 'Klip rute'}</button>` : ''}
+        ${c.genId ? `<button type="button" id="editToggle" aria-pressed="${EDIT.active}">${EDIT.active ? 'Luk tilpasning' : 'Tilpas rute'}</button>` : ''}
         ${c.osmUrl ? `<a class="btn" href="${esc(c.osmUrl)}" target="_blank" rel="noopener">OpenStreetMap</a>` : ''}
         <button type="button" id="clear">${c.genId ? 'Skjul' : 'Luk sammenligning'}</button>
       </div>
@@ -1226,7 +1270,7 @@ async function runGenerator(){
     let built = [];
 
     if (orsKey){
-      GEN.orsPromise ??= import('./js/ors.js?v=6');
+      GEN.orsPromise ??= import('./js/ors.js?v=11');
       const { generateOrsHikes, generateAreaOrsHikes } = await GEN.orsPromise;
       const b = map.getBounds();
       const result = areaMode

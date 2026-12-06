@@ -1,10 +1,7 @@
 const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson";
-const TRAILHEAD_ENDPOINTS = [
-  "https://overpass.kumi.systems/api/interpreter",
-  "https://maps.vk.com/osm/tools/overpass/api/interpreter",
-  "https://overpass-api.de/api/interpreter",
-];
-const TRAILHEAD_TIMEOUT_MS = 2800;
+const POIS_URL = "https://api.heigit.org/openpoiservice/v0/pois";
+const TRAILHEAD_CATEGORY_IDS = [601, 597, 604, 610]; // parking, railway halt, railway station, public_transport station
+const TRAILHEAD_TIMEOUT_MS = 5000;
 const trailheadCache = [];
 const ROUTE_COLORS = ["#ef6c3e", "#35a878", "#4c7fe8", "#b66de0", "#e5aa2f"];
 const RAD = Math.PI / 180;
@@ -381,50 +378,58 @@ function boundsContains(outer, inner) {
   );
 }
 
-async function fetchTrailheads(bounds, signal) {
-  const hit = trailheadCache.find((c) => boundsContains(c.bounds, bounds));
-  if (hit) {
-    return hit.items.filter(
-      (p) =>
-        p.lat >= bounds.south &&
-        p.lat <= bounds.north &&
-        p.lng >= bounds.west &&
-        p.lng <= bounds.east,
-    );
+async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIMEOUT_MS, bypassCache = false) {
+  if (!bypassCache) {
+    const hit = trailheadCache.find((c) => boundsContains(c.bounds, bounds));
+    if (hit) {
+      return hit.items.filter(
+        (p) =>
+          p.lat >= bounds.south &&
+          p.lat <= bounds.north &&
+          p.lng >= bounds.west &&
+          p.lng <= bounds.east,
+      );
+    }
   }
-
-  const bbox = `${bounds.south.toFixed(5)},${bounds.west.toFixed(5)},${bounds.north.toFixed(5)},${bounds.east.toFixed(5)}`;
-  const query = `[out:json][timeout:4];(node["railway"~"^(station|halt)$"](${bbox});node["amenity"="parking"]["access"!~"^(private|customers|no)$"](${bbox});way["amenity"="parking"]["access"!~"^(private|customers|no)$"](${bbox}););out center 120;`;
+  if (!apiKey) return [];
 
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort(signal?.reason ?? new DOMException("Annulleret", "AbortError"));
   signal?.addEventListener("abort", onAbort, { once: true });
-  const timer = setTimeout(() => ctrl.abort(new DOMException("Trailhead timeout", "TimeoutError")), TRAILHEAD_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(new DOMException("POI timeout", "TimeoutError")), timeoutMs);
 
   try {
-    const raw = await Promise.any(
-      TRAILHEAD_ENDPOINTS.map(async (ep) => {
-        const res = await fetch(ep, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-          body: `data=${encodeURIComponent(query)}`,
-          signal: ctrl.signal,
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const ct = res.headers.get("content-type") || "";
-        if (!ct.includes("application/json")) throw new Error("non-json");
-        return res.json();
+    const res = await fetch(POIS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: apiKey,
+        "Content-Type": "application/json; charset=utf-8",
+        Accept: "application/json, application/geo+json",
+      },
+      body: JSON.stringify({
+        request: "pois",
+        geometry: {
+          bbox: [
+            [+bounds.west.toFixed(5), +bounds.south.toFixed(5)],
+            [+bounds.east.toFixed(5), +bounds.north.toFixed(5)],
+          ],
+        },
+        filters: { category_ids: TRAILHEAD_CATEGORY_IDS },
+        limit: 500,
       }),
-    );
-    ctrl.abort(new DOMException("Faster trailhead server responded", "AbortError"));
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return [];
+    const raw = await res.json();
 
     const items = [];
-    for (const el of raw?.elements || []) {
-      const lat = el.lat ?? el.center?.lat;
-      const lng = el.lon ?? el.center?.lon;
-      if (lat == null || lng == null) continue;
-      const tags = el.tags || {};
-      const isStation = tags.railway === "station" || tags.railway === "halt";
+    for (const f of raw?.features || []) {
+      const coords = f?.geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const [lng, lat] = coords;
+      const cats = f?.properties?.category_ids || {};
+      const tags = f?.properties?.osm_tags || {};
+      const isStation = Boolean(cats["597"] || cats["604"] || cats["610"]);
       const kind = isStation ? "station" : "parking";
       const name = (tags.name || "").trim();
       const label = isStation
@@ -433,8 +438,10 @@ async function fetchTrailheads(bounds, signal) {
       items.push({ lat, lng, kind, label });
     }
 
-    trailheadCache.unshift({ bounds: { ...bounds }, items });
-    if (trailheadCache.length > 10) trailheadCache.pop();
+    if (items.length < 500) {
+      trailheadCache.unshift({ bounds: { ...bounds }, items });
+      if (trailheadCache.length > 10) trailheadCache.pop();
+    }
     return items;
   } catch (err) {
     if (signal?.aborted) throw signal.reason ?? err;
@@ -443,6 +450,58 @@ async function fetchTrailheads(bounds, signal) {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
   }
+}
+
+function snapLoopStartToTrailhead(pts, trailheads, maxDistM = 80, preferParking = false) {
+  if (!trailheads.length || pts.length < 4) return null;
+  const first = { lat: pts[0][0], lng: pts[0][1] };
+  const last = { lat: pts[pts.length - 1][0], lng: pts[pts.length - 1][1] };
+  if (haversineM(first, last) > 150) return null;
+
+  let best = null;
+  for (const th of trailheads) {
+    let minD = Infinity;
+    let bestIdx = -1;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const d = haversineM({ lat: pts[i][0], lng: pts[i][1] }, th);
+      if (d < minD) {
+        minD = d;
+        bestIdx = i;
+      }
+    }
+    if (minD <= maxDistM && bestIdx >= 0) {
+      const bonus = preferParking
+        ? (th.kind === "parking" ? 0 : 60)
+        : (th.kind === "station" ? 0 : 40);
+      const rank = bonus + minD;
+      if (!best || rank < best.rank) best = { idx: bestIdx, th, distM: Math.round(minD), rank };
+    }
+  }
+  if (!best) return null;
+  const rotated = best.idx === 0 ? pts : [...pts.slice(best.idx), ...pts.slice(1, best.idx + 1)];
+  return { pts: rotated, idx: best.idx, distM: best.distM, startLabel: best.th.label, startKind: best.th.kind };
+}
+
+export async function findNearestParkingStart(pts, apiKey, signal) {
+  if (!Array.isArray(pts) || pts.length < 4) return null;
+  let south = 90, north = -90, west = 180, east = -180;
+  for (const p of pts) {
+    south = Math.min(south, p[0]);
+    north = Math.max(north, p[0]);
+    west = Math.min(west, p[1]);
+    east = Math.max(east, p[1]);
+  }
+  const padLat = 300 / 111320;
+  const padLng = 300 / (111320 * Math.max(Math.cos(((south + north) * 0.5) * RAD), 0.2));
+  const bounds = {
+    south: south - padLat,
+    north: north + padLat,
+    west: west - padLng,
+    east: east + padLng,
+  };
+  const trailheads = await fetchTrailheads(bounds, signal, apiKey, 6500, true);
+  if (!trailheads.length) return null;
+  return snapLoopStartToTrailhead(pts, trailheads, 250, true);
 }
 
 export async function generateAreaOrsHikes(
@@ -465,25 +524,27 @@ export async function generateAreaOrsHikes(
   };
 
   onProgress?.("Søger efter stationer & P-pladser i området…", { percent: 12 });
-  const trailheads = await fetchTrailheads(inner, signal);
+  const trailheads = await fetchTrailheads(inner, signal, apiKey);
   signal?.throwIfAborted();
 
-  // Build candidate start points: trailheads (with bonus) + jittered 5x5 grid
-  const candidates = trailheads.map((th) => ({
+  // Build candidate start points: prioritize trailheads (parking & stations) first,
+  // and only fall back to the 5x5 grid if there aren't enough well-spaced trailheads.
+  const thCandidates = trailheads.map((th) => ({
     lat: th.lat,
     lng: th.lng,
     kind: th.kind,
     label: th.label,
-    bonus: th.kind === "station" ? 0.45 : 0.30,
+    bonus: th.kind === "station" ? 0.20 : 0.15,
   }));
 
+  const gridCandidates = [];
   const rows = 5;
   const cols = 5;
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       const fracLat = (r + 0.25 + Math.random() * 0.5) / rows;
       const fracLng = (c + 0.25 + Math.random() * 0.5) / cols;
-      candidates.push({
+      gridCandidates.push({
         lat: inner.south + fracLat * (inner.north - inner.south),
         lng: inner.west + fracLng * (inner.east - inner.west),
         kind: "grid",
@@ -493,13 +554,14 @@ export async function generateAreaOrsHikes(
     }
   }
 
-  for (const cand of candidates) {
+  for (const cand of [...thCandidates, ...gridCandidates]) {
     const novelty = typeof scoreStart === "function" ? scoreStart(cand) : 0.5;
     cand.score = novelty + cand.bonus + Math.random() * 0.08;
   }
-  candidates.sort((a, b) => b.score - a.score);
+  thCandidates.sort((a, b) => b.score - a.score);
+  gridCandidates.sort((a, b) => b.score - a.score);
 
-  // Pick up to 6 well-spaced start points across the viewport
+  // Pick up to 7 well-spaced start points: fill from trailheads FIRST, then grid only if needed
   const diagM = haversineM(
     { lat: inner.south, lng: inner.west },
     { lat: inner.north, lng: inner.east },
@@ -508,18 +570,22 @@ export async function generateAreaOrsHikes(
   const starts = [];
   const attemptCount = Math.min(7, desired + 2);
 
-  for (const cand of candidates) {
-    if (starts.length >= attemptCount) break;
-    if (starts.every((s) => haversineM(s, cand) >= minSepM)) {
-      starts.push(cand);
+  for (const pool of [thCandidates, gridCandidates]) {
+    for (const cand of pool) {
+      if (starts.length >= attemptCount) break;
+      if (starts.every((s) => haversineM(s, cand) >= minSepM)) {
+        starts.push(cand);
+      }
     }
   }
   // Fill remaining slots with relaxed spacing if viewport is small
   if (starts.length < desired) {
-    for (const cand of candidates) {
-      if (starts.length >= attemptCount) break;
-      if (!starts.includes(cand) && starts.every((s) => haversineM(s, cand) >= 120)) {
-        starts.push(cand);
+    for (const pool of [thCandidates, gridCandidates]) {
+      for (const cand of pool) {
+        if (starts.length >= attemptCount) break;
+        if (!starts.includes(cand) && starts.every((s) => haversineM(s, cand) >= 120)) {
+          starts.push(cand);
+        }
       }
     }
   }
@@ -572,7 +638,18 @@ export async function generateAreaOrsHikes(
   let firstError = null;
   for (const r of settled) {
     if (r.status === "fulfilled") {
-      rawRoutes.push({ ...r.value, pts: pruneSpurs(r.value.pts, []) });
+      let cleanedPts = pruneSpurs(r.value.pts, []);
+      let startLabel = r.value.startLabel;
+      let startKind = r.value.startKind;
+      if (!startLabel && trailheads.length) {
+        const snapped = snapLoopStartToTrailhead(cleanedPts, trailheads, 150, true);
+        if (snapped) {
+          cleanedPts = snapped.pts;
+          startLabel = snapped.startLabel;
+          startKind = snapped.startKind;
+        }
+      }
+      rawRoutes.push({ ...r.value, pts: cleanedPts, startLabel, startKind });
     } else if (!firstError) firstError = r.reason;
   }
 
