@@ -83,6 +83,10 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .olist .rnew{color:var(--new);font-weight:600}
 .gen-box{display:grid;gap:9px;margin-top:4px}
 .gen-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.gen-focus{display:flex;gap:5px;flex-wrap:wrap}
+.gen-focus .chip{padding:4px 9px;font-size:12px}
+.gen-focus .chip[aria-checked="false"]{background:transparent;color:var(--muted)}
+.gen-focus .chip[aria-checked="true"]{border-color:var(--sel);background:var(--chip);color:var(--ink)}
 .gen-dist{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--rule);border-radius:6px;padding:4px 8px;background:var(--land);font-size:13px}
 .gen-dist input{width:54px;border:0;background:transparent;color:var(--ink);font:600 14px/1 var(--body);text-align:right;outline:none}
 .gen-dist span{color:var(--muted);font-size:12px}
@@ -290,6 +294,13 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
               <span>Nyt terræn</span>
             </label>
           </div>
+          <div class="gen-focus" id="genFocus" role="radiogroup" aria-label="Fokus for turen">
+            <button class="chip" type="button" role="radio" data-focus="balanced" aria-checked="true">Balanceret</button>
+            <button class="chip" type="button" role="radio" data-focus="forest" aria-checked="false">Skov & ro</button>
+            <button class="chip" type="button" role="radio" data-focus="water" aria-checked="false">Søer & kyst</button>
+            <button class="chip" type="button" role="radio" data-focus="hills" aria-checked="false">Bakker</button>
+            <button class="chip" type="button" role="radio" data-focus="flat" aria-checked="false">Flad</button>
+          </div>
           <div class="gen-pins" id="genPins"></div>
           <p class="gen-hint" id="genHint">Tryk “Vælg på kort” og klik et startpunkt. Klik flere steder for punkter ruten skal igennem.</p>
           <div class="gen-actions">
@@ -410,6 +421,7 @@ function saveUiState(){
         vias: GEN.vias,
         km: parseFloat($('genKm').value) || 8,
         preferNew: $('genPreferNew').checked,
+        focus: GEN.focus,
         routes: compactRoutes,
         activeGenId: S.cand?.genId || null,
       },
@@ -966,7 +978,7 @@ async function cutTimelineRange(){
     if (EDIT.mids.length){
       const orsKey = await ensureOrsKey();
       if (!orsKey) throw new Error('Log ind med Google for at sy omvej via OpenRouteService.');
-      GEN.orsPromise ??= import('./js/ors.js?v=14');
+      GEN.orsPromise ??= import('./js/ors.js?v=16');
       const { routeOrsSegment } = await GEN.orsPromise;
       const pts = c.pts;
       const lo = Math.min(EDIT.a, EDIT.b), hi = Math.max(EDIT.a, EDIT.b);
@@ -1001,7 +1013,7 @@ async function cutTimelineRange(){
       routeSegment: async (waypoints, avoidPts, onDebug) => {
         const orsKey = await ensureOrsKey();
         if (!orsKey) throw new Error('Log ind med Google for at sy stykker sammen via OpenRouteService.');
-        GEN.orsPromise ??= import('./js/ors.js?v=14');
+        GEN.orsPromise ??= import('./js/ors.js?v=16');
         const { routeOrsSegment } = await GEN.orsPromise;
         return routeOrsSegment(orsKey, waypoints, undefined, avoidPts, onDebug);
       },
@@ -1088,7 +1100,7 @@ $('tlFindP').addEventListener('click', async () => {
   try {
     const orsKey = await ensureOrsKey();
     if (!orsKey) throw new Error('Log ind med Google for at bruge P-start.');
-    GEN.orsPromise ??= import('./js/ors.js?v=14');
+    GEN.orsPromise ??= import('./js/ors.js?v=16');
     const { findNearestParkingStart } = await GEN.orsPromise;
     const hit = await findNearestParkingStart(c.pts, orsKey);
     if (!hit){
@@ -1228,7 +1240,19 @@ const GEN_DEFAULTS = {
   avoidRepetitions: 9,
   beachWalking: true,
 };
-const GEN = { picking: false, start: null, vias: [], ctrl: null, running: false, modPromise: null, orsPromise: null };
+const GEN = { picking: false, start: null, vias: [], focus: 'balanced', ctrl: null, running: false, modPromise: null, orsPromise: null, cutPromise: null };
+function setGenFocus(f){
+  const valid = ['balanced', 'forest', 'water', 'hills', 'flat'];
+  GEN.focus = valid.includes(f) ? f : 'balanced';
+  $('genFocus').querySelectorAll('button[data-focus]').forEach(b => {
+    b.setAttribute('aria-checked', String(b.dataset.focus === GEN.focus));
+  });
+  saveUiState();
+}
+$('genFocus').addEventListener('click', e => {
+  const b = e.target.closest('button[data-focus]');
+  if (b) setGenFocus(b.dataset.focus);
+});
 
 function setGenStatus(msg, err, pct){
   const el = $('genStatus'); el.classList.toggle('err', !!err);
@@ -1379,9 +1403,10 @@ async function runGenerator(){
     let built = [];
 
     if (orsKey){
-      GEN.orsPromise ??= import('./js/ors.js?v=14');
+      GEN.orsPromise ??= import('./js/ors.js?v=16');
       const { generateOrsHikes, generateAreaOrsHikes } = await GEN.orsPromise;
       const b = map.getBounds();
+      const focus = GEN.focus;
       const result = areaMode
         ? await generateAreaOrsHikes({
             apiKey: orsKey,
@@ -1389,6 +1414,7 @@ async function runGenerator(){
             targetDistanceKm: km,
             candidateCount: 5,
             scoreStart: pt => scoreAreaStart(pt, km, preferNew),
+            focus,
           }, (status, info) => {
             setGenStatus(status, false, info?.percent ?? 0);
           }, GEN.ctrl.signal)
@@ -1398,6 +1424,7 @@ async function runGenerator(){
             viaPoints: GEN.vias,
             targetDistanceKm: km,
             candidateCount: 5,
+            focus,
           }, (status, info) => {
             setGenStatus(status, false, info?.percent ?? 0);
           }, GEN.ctrl.signal);
@@ -1408,11 +1435,20 @@ async function runGenerator(){
         let s = 90, w = 180, nn = -90, e = -180;
         for (const p of pts){ s = Math.min(s, p[0]); nn = Math.max(nn, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); }
         const startLabel = item.startLabel || null;
+        const metaParts = [];
+        if (startLabel) metaParts.push(`Start: ${startLabel}`);
+        else if (areaMode) metaParts.push('Områdeforslag');
+        else if (viaLabel) metaParts.push(viaLabel.replace(/^ · /, ''));
+        if (item.ascentM > 0) metaParts.push(`+${item.ascentM} m`);
+        if (item.trailPct != null) metaParts.push(`${item.trailPct}% sti`);
         const base = {
           genId: `gen-${Date.now()}-${idx}`,
           name: `Forslag ${idx + 1}`,
-          title: startLabel ? `Start: ${startLabel}` : (areaMode ? 'Områdeforslag' : `OpenRouteService${viaLabel}`),
+          title: metaParts.join(' · ') || 'OpenRouteService',
           startLabel,
+          ascentM: item.ascentM || 0,
+          trailPct: item.trailPct,
+          waterHits: item.waterHits || 0,
           pts,
           bbox: [[s, w], [nn, e]],
           color: item.color || colors[idx % colors.length],
@@ -1420,12 +1456,18 @@ async function runGenerator(){
         return compare(base, null);
       });
       built.sort((a, b) => {
-        if (preferNew && S.grid.size){
-          const aNew = a.totalKm ? (a.totalKm - a.knownKm) / a.totalKm : 0;
-          const bNew = b.totalKm ? (b.totalKm - b.knownKm) / b.totalKm : 0;
-          if (Math.abs(bNew - aNew) > 0.02) return bNew - aNew;
-        }
-        return Math.abs(a.totalKm - km) - Math.abs(b.totalKm - km);
+        const aNew = a.totalKm ? (a.totalKm - a.knownKm) / a.totalKm : 0;
+        const bNew = b.totalKm ? (b.totalKm - b.knownKm) / b.totalKm : 0;
+        const focusScore = r => {
+          if (focus === 'water') return (r.waterHits || 0) * 0.35;
+          if (focus === 'forest') return ((r.trailPct ?? 50) / 100) * 0.5;
+          if (focus === 'hills') return Math.min(1, (r.ascentM || 0) / 250) * 0.5;
+          if (focus === 'flat') return -Math.min(1, (r.ascentM || 0) / 250) * 0.5;
+          return 0;
+        };
+        const sa = (preferNew && S.grid.size ? aNew : 0) + focusScore(a) - Math.abs(a.totalKm - km) * 0.04;
+        const sb = (preferNew && S.grid.size ? bNew : 0) + focusScore(b) - Math.abs(b.totalKm - km) * 0.04;
+        return sb - sa;
       });
       built.forEach((r, i) => { r.name = `Forslag ${i + 1}`; r.color = colors[i % colors.length]; });
     } else if (areaMode){
@@ -1531,6 +1573,7 @@ if (savedUi){
       if (Array.isArray(savedUi.gen.vias)) GEN.vias = savedUi.gen.vias;
       if (Number.isFinite(savedUi.gen.km)) $('genKm').value = String(savedUi.gen.km);
       if (typeof savedUi.gen.preferNew === 'boolean') $('genPreferNew').checked = savedUi.gen.preferNew;
+      if (typeof savedUi.gen.focus === 'string') setGenFocus(savedUi.gen.focus);
       if (Array.isArray(savedUi.gen.routes) && savedUi.gen.routes.length){
         S.genRoutes = savedUi.gen.routes.map(r => compare(r, null));
         const active = S.genRoutes.find(r => r.genId === savedUi.gen.activeGenId) || S.genRoutes[0];

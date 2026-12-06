@@ -1,10 +1,21 @@
 const ORS_URL = "https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson";
 const POIS_URL = "https://api.heigit.org/openpoiservice/v0/pois";
 const TRAILHEAD_CATEGORY_IDS = [601, 597, 604, 610]; // parking, railway halt, railway station, public_transport station
+const WATER_CATEGORY_IDS = [340, 332, 338, 277]; // water, beach, spring, marina
 const TRAILHEAD_TIMEOUT_MS = 5000;
 const trailheadCache = [];
 const ROUTE_COLORS = ["#ef6c3e", "#35a878", "#4c7fe8", "#b66de0", "#e5aa2f"];
 const RAD = Math.PI / 180;
+
+function focusWeightings(focus) {
+  switch (focus) {
+    case "forest": return { green: 1.0, quiet: 0.9 };
+    case "water": return { green: 0.5, quiet: 0.6 };
+    case "hills": return { green: 0.5, quiet: 0.5 };
+    case "flat": return { green: 0.5, quiet: 0.7 };
+    default: return { green: 0.6, quiet: 0.6 };
+  }
+}
 
 function haversineM(a, b) {
   const dLat = (b.lat - a.lat) * RAD;
@@ -115,10 +126,35 @@ async function requestOrsRoute(apiKey, body, signal) {
   }
   const summary = feat?.properties?.summary || {};
   const pts = coords.map((c) => [+c[1].toFixed(5), +c[0].toFixed(5)]);
+  // Compute elevation gain (prefer ORS summary.ascent, fallback to 3D coords)
+  let ascentM = Math.round(summary.ascent || 0);
+  if (!ascentM && coords[0].length >= 3) {
+    let gain = 0;
+    for (let i = 1; i < coords.length; i += 1) {
+      const d = coords[i][2] - coords[i - 1][2];
+      if (d > 0) gain += d;
+    }
+    ascentM = Math.round(gain);
+  }
+  // Compute natural trail / path share from ORS waytype extra_info (4=Path, 5=Track, 7=Footway, 8=Steps)
+  let trailPct = null;
+  const wtSummary = feat?.properties?.extras?.waytype?.summary;
+  if (Array.isArray(wtSummary) && wtSummary.length) {
+    let totalW = 0;
+    let trailW = 0;
+    for (const s of wtSummary) {
+      const dist = Number(s.distance) || 0;
+      totalW += dist;
+      if ([4, 5, 7, 8].includes(Number(s.value))) trailW += dist;
+    }
+    if (totalW > 0) trailPct = Math.round((100 * trailW) / totalW);
+  }
   return {
     pts,
     distanceKm: (summary.distance || 0) / 1000,
     durationSec: summary.duration || 0,
+    ascentM,
+    trailPct,
   };
 }
 
@@ -279,13 +315,27 @@ export async function routeOrsSegment(apiKey, waypoints, signal, avoidPts = null
 }
 
 export async function generateOrsHikes(
-  { apiKey, start, viaPoints = [], targetDistanceKm = 8, candidateCount = 5 },
+  { apiKey, start, viaPoints = [], targetDistanceKm = 8, candidateCount = 5, focus = "balanced" },
   onProgress,
   signal,
 ) {
   if (!apiKey) throw new Error("Mangler HeiGIT API-nøgle.");
   const targetM = Math.max(1000, Math.min(50000, Math.round(targetDistanceKm * 1000)));
   const count = Math.max(2, Math.min(6, candidateCount));
+  const weightings = focusWeightings(focus);
+
+  let waterPois = [];
+  if (focus === "water") {
+    const rM = Math.max(1000, Math.min(4500, targetM * 0.45));
+    const dLat = rM / 111320;
+    const dLng = rM / (111320 * Math.max(Math.cos(start.lat * RAD), 0.2));
+    onProgress?.("Søger efter søer & kyst i nærheden…", { percent: 12 });
+    waterPois = await fetchWaterPois(
+      { south: start.lat - dLat, north: start.lat + dLat, west: start.lng - dLng, east: start.lng + dLng },
+      apiKey,
+      signal,
+    );
+  }
 
   let bodies;
   if (viaPoints.length === 0) {
@@ -293,10 +343,12 @@ export async function generateOrsHikes(
     const pointCounts = [3, 4, 4, 5, 5, 3];
     bodies = Array.from({ length: count }, (_, i) => ({
       coordinates: [[start.lng, start.lat]],
-      elevation: false,
+      elevation: true,
+      extra_info: ["waytype"],
       instructions: false,
       options: {
         avoid_features: ["ferries"],
+        profile_params: { weightings },
         round_trip: {
           length: targetM,
           points: pointCounts[i % pointCounts.length],
@@ -304,8 +356,56 @@ export async function generateOrsHikes(
         },
       },
     }));
+
+    // When focus is "water" and we found lakes/beaches at a good distance, steer up to 3 candidates via water!
+    if (focus === "water" && waterPois.length) {
+      const minD = targetM * 0.12;
+      const maxD = targetM * 0.44;
+      const goodWater = waterPois
+        .map((wp) => ({ wp, d: haversineM(start, wp) }))
+        .filter((x) => x.d >= minD && x.d <= maxD)
+        .sort((a, b) => Math.abs(a.d - targetM * 0.28) - Math.abs(b.d - targetM * 0.28));
+      const picked = [];
+      for (const item of goodWater) {
+        if (picked.length >= 3) break;
+        if (picked.every((p) => haversineM(p.wp, item.wp) > 350)) picked.push(item);
+      }
+      picked.forEach((item, idx) => {
+        const wp = item.wp;
+        const mid = { lat: (start.lat + wp.lat) * 0.5, lng: (start.lng + wp.lng) * 0.5 };
+        const cosLat = Math.max(Math.cos(mid.lat * RAD), 0.2);
+        const dx = (wp.lng - start.lng) * 111320 * cosLat;
+        const dy = (wp.lat - start.lat) * 111320;
+        const len = Math.hypot(dx, dy) || 1;
+        const side = idx % 2 === 0 ? 1 : -1;
+        const off = Math.max(250, Math.min(1200, len * 0.35));
+        const returnWp = offsetPoint(mid, (dx / len) * off * side, (-dy / len) * off * side);
+        bodies[idx] = {
+          coordinates: [
+            [start.lng, start.lat],
+            [wp.lng, wp.lat],
+            [returnWp.lng, returnWp.lat],
+            [start.lng, start.lat],
+          ],
+          elevation: true,
+          extra_info: ["waytype"],
+          instructions: false,
+          options: {
+            avoid_features: ["ferries"],
+            profile_params: { weightings },
+          },
+        };
+      });
+    }
   } else {
-    bodies = buildViaBodies(start, viaPoints, targetDistanceKm).slice(0, count);
+    bodies = buildViaBodies(start, viaPoints, targetDistanceKm)
+      .slice(0, count)
+      .map((b) => ({
+        ...b,
+        elevation: true,
+        extra_info: ["waytype"],
+        options: { avoid_features: ["ferries"], profile_params: { weightings } },
+      }));
   }
 
   onProgress?.("Beregner vandreruter via OpenRouteService…", { percent: 25 });
@@ -330,7 +430,12 @@ export async function generateOrsHikes(
   let firstError = null;
   for (const r of settled) {
     if (r.status === "fulfilled") {
-      rawRoutes.push({ ...r.value, pts: pruneSpurs(r.value.pts, viaPoints) });
+      const cleanedPts = pruneSpurs(r.value.pts, viaPoints);
+      rawRoutes.push({
+        ...r.value,
+        pts: cleanedPts,
+        waterHits: waterPois.length ? countWaterHits(cleanedPts, waterPois) : 0,
+      });
     } else if (!firstError) firstError = r.reason;
   }
 
@@ -395,7 +500,7 @@ function parsePoiFeatures(raw) {
   return items;
 }
 
-async function queryOpenPoi(geometry, apiKey, signal, timeoutMs = TRAILHEAD_TIMEOUT_MS, limit = 250) {
+async function queryOpenPoi(geometry, apiKey, signal, timeoutMs = TRAILHEAD_TIMEOUT_MS, limit = 250, categoryIds = TRAILHEAD_CATEGORY_IDS) {
   if (!apiKey) return [];
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort(signal?.reason ?? new DOMException("Annulleret", "AbortError"));
@@ -412,7 +517,7 @@ async function queryOpenPoi(geometry, apiKey, signal, timeoutMs = TRAILHEAD_TIME
       body: JSON.stringify({
         request: "pois",
         geometry,
-        filters: { category_ids: TRAILHEAD_CATEGORY_IDS },
+        filters: { category_ids: categoryIds },
         limit,
       }),
       signal: ctrl.signal,
@@ -429,25 +534,60 @@ async function queryOpenPoi(geometry, apiKey, signal, timeoutMs = TRAILHEAD_TIME
   }
 }
 
-async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIMEOUT_MS, bypassCache = false) {
-  // OpenPoiService rejects polygons > ~25-50 km² (code 4008); cap query bbox to <= 20 km² around center
+function capMercatorBounds(bounds, maxMercKm2 = 42) {
+  // OpenPoiService enforces its 50 km² limit in EPSG:3857 (Web Mercator),
+  // where area scales as dLat * dLng * 111.32^2 / cos(lat) (~3.2x larger at Denmark's lat 56°).
   const midLat = (bounds.south + bounds.north) * 0.5;
-  const hKm = (bounds.north - bounds.south) * 111.32;
-  const wKm = (bounds.east - bounds.west) * 111.32 * Math.max(Math.cos(midLat * RAD), 0.2);
-  const areaKm2 = hKm * wKm;
-  let qBounds = bounds;
-  if (areaKm2 > 20) {
-    const scale = Math.sqrt(20 / areaKm2);
-    const halfLat = (bounds.north - bounds.south) * 0.5 * scale;
-    const halfLng = (bounds.east - bounds.west) * 0.5 * scale;
-    const midLng = (bounds.west + bounds.east) * 0.5;
-    qBounds = {
-      south: midLat - halfLat,
-      north: midLat + halfLat,
-      west: midLng - halfLng,
-      east: midLng + halfLng,
-    };
+  const cosLat = Math.max(Math.cos(midLat * RAD), 0.2);
+  const mercAreaKm2 =
+    ((bounds.north - bounds.south) * 111.32 * (bounds.east - bounds.west) * 111.32) / cosLat;
+  if (mercAreaKm2 <= maxMercKm2) return bounds;
+  const scale = Math.sqrt(maxMercKm2 / mercAreaKm2);
+  const halfLat = (bounds.north - bounds.south) * 0.5 * scale;
+  const halfLng = (bounds.east - bounds.west) * 0.5 * scale;
+  const midLng = (bounds.west + bounds.east) * 0.5;
+  return {
+    south: midLat - halfLat,
+    north: midLat + halfLat,
+    west: midLng - halfLng,
+    east: midLng + halfLng,
+  };
+}
+
+async function fetchWaterPois(bounds, apiKey, signal) {
+  const qBounds = capMercatorBounds(bounds, 42);
+  return queryOpenPoi(
+    {
+      bbox: [
+        [+qBounds.west.toFixed(5), +qBounds.south.toFixed(5)],
+        [+qBounds.east.toFixed(5), +qBounds.north.toFixed(5)],
+      ],
+    },
+    apiKey,
+    signal,
+    4000,
+    120,
+    WATER_CATEGORY_IDS,
+  );
+}
+
+function countWaterHits(pts, waterPois) {
+  if (!waterPois.length || !pts.length) return 0;
+  let hits = 0;
+  const step = Math.max(1, Math.floor(pts.length / 60));
+  for (const wp of waterPois) {
+    for (let i = 0; i < pts.length; i += step) {
+      if (haversineM({ lat: pts[i][0], lng: pts[i][1] }, wp) <= 300) {
+        hits += 1;
+        break;
+      }
+    }
   }
+  return hits;
+}
+
+async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIMEOUT_MS, bypassCache = false) {
+  const qBounds = capMercatorBounds(bounds, 42);
 
   if (!bypassCache) {
     const hit = trailheadCache.find((c) => boundsContains(c.bounds, qBounds));
@@ -533,13 +673,14 @@ export async function findNearestParkingStart(pts, apiKey, signal) {
 }
 
 export async function generateAreaOrsHikes(
-  { apiKey, bounds, targetDistanceKm = 8, candidateCount = 5, scoreStart },
+  { apiKey, bounds, targetDistanceKm = 8, candidateCount = 5, scoreStart, focus = "balanced" },
   onProgress,
   signal,
 ) {
   if (!apiKey) throw new Error("Mangler HeiGIT API-nøgle.");
   const targetM = Math.max(1000, Math.min(50000, Math.round(targetDistanceKm * 1000)));
   const desired = Math.max(2, Math.min(6, candidateCount));
+  const weightings = focusWeightings(focus);
 
   // Focus on inner ~72% of visible map so generated loops stay inside the viewed area
   const dLat = bounds.north - bounds.south;
@@ -552,7 +693,10 @@ export async function generateAreaOrsHikes(
   };
 
   onProgress?.("Søger efter stationer & P-pladser i området…", { percent: 12 });
-  const trailheads = await fetchTrailheads(inner, signal, apiKey);
+  const [trailheads, waterPois] = await Promise.all([
+    fetchTrailheads(inner, signal, apiKey),
+    focus === "water" ? fetchWaterPois(inner, apiKey, signal) : Promise.resolve([]),
+  ]);
   signal?.throwIfAborted();
 
   // Build candidate start points: prioritize trailheads (parking & stations) first,
@@ -584,7 +728,16 @@ export async function generateAreaOrsHikes(
 
   for (const cand of [...thCandidates, ...gridCandidates]) {
     const novelty = typeof scoreStart === "function" ? scoreStart(cand) : 0.5;
-    cand.score = novelty + cand.bonus + Math.random() * 0.08;
+    let waterBonus = 0;
+    if (waterPois.length) {
+      for (const wp of waterPois) {
+        if (haversineM(cand, wp) <= Math.max(600, targetM * 0.25)) {
+          waterBonus = 0.35;
+          break;
+        }
+      }
+    }
+    cand.score = novelty + cand.bonus + waterBonus + Math.random() * 0.08;
   }
   thCandidates.sort((a, b) => b.score - a.score);
   gridCandidates.sort((a, b) => b.score - a.score);
@@ -634,10 +787,12 @@ export async function generateAreaOrsHikes(
     starts.map(async (st, i) => {
       const body = {
         coordinates: [[st.lng, st.lat]],
-        elevation: false,
+        elevation: true,
+        extra_info: ["waytype"],
         instructions: false,
         options: {
           avoid_features: ["ferries"],
+          profile_params: { weightings },
           round_trip: {
             length: targetM,
             points: pointCounts[i % pointCounts.length],
@@ -677,7 +832,13 @@ export async function generateAreaOrsHikes(
           startKind = snapped.startKind;
         }
       }
-      rawRoutes.push({ ...r.value, pts: cleanedPts, startLabel, startKind });
+      rawRoutes.push({
+        ...r.value,
+        pts: cleanedPts,
+        startLabel,
+        startKind,
+        waterHits: waterPois.length ? countWaterHits(cleanedPts, waterPois) : 0,
+      });
     } else if (!firstError) firstError = r.reason;
   }
 
