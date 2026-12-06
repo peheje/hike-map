@@ -102,11 +102,51 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .gen-status-row{display:flex;align-items:center;gap:7px}
 .spin{width:13px;height:13px;flex:none;border-radius:50%;border:2px solid var(--rule);border-top-color:var(--sel);animation:vk-spin .7s linear infinite}
 @keyframes vk-spin{to{transform:rotate(360deg)}}
-#genList{margin-top:2px}
-.gen-sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule);background:var(--paper);flex:none}
+.tab{border:0;border-radius:0;border-bottom:2px solid transparent;padding:10px 12px;justify-content:center;font:600 13px/1 var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:transparent}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--sel)}
+.tab-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--sel);color:#fff;font:700 11px/1 var(--display)}
+#paneBuild{padding-top:14px}
+.gen-results{display:grid;gap:10px;margin-top:4px}
+.gen-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.gen-tab{display:grid;gap:3px;padding:8px 9px;border:1px solid var(--rule);border-radius:7px;background:var(--land);text-align:left;justify-items:start;font:500 13px/1.2 var(--body);color:var(--ink);transition:border-color .15s,background .15s}
+.gen-tab:hover{border-color:var(--muted)}
+.gen-tab.active{border-color:var(--sel);background:var(--chip);box-shadow:inset 0 0 0 1px var(--sel)}
+.gen-tab .gt-top{display:flex;align-items:center;gap:6px;font-weight:600;width:100%}
+.gen-tab .gt-meta{font-size:12px;color:var(--muted)}
+.gen-tab .rnew{color:var(--new);font-weight:600}
+#genDetail .card{margin-top:0}
+.gen-sw{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
 #map.picking{cursor:crosshair}
 .vk-pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--sel);color:#fff;font:700 13px/1 var(--display);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .vk-pin.via{background:var(--ink);color:var(--paper)}
+.vk-pin.cut{background:var(--new);color:#fff}
+.timeline{position:absolute;left:12px;right:12px;bottom:12px;z-index:650;background:color-mix(in srgb,var(--paper) 95%,transparent);backdrop-filter:blur(6px);border:1px solid var(--rule);border-radius:10px;padding:10px 14px 9px;box-shadow:0 4px 18px rgba(0,0,0,.18);display:grid;gap:6px;max-width:680px;margin:0 auto}
+.tl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tl-info{font-size:13px;font-weight:600;color:var(--ink)}
+.tl-actions{display:flex;gap:6px;flex-wrap:wrap}
+.tl-actions button{font-size:12px;padding:6px 10px}
+.tl-actions button[aria-pressed="true"]{background:var(--chip);border-color:var(--sel);color:var(--ink)}
+.tl-track{position:relative;height:28px;display:flex;align-items:center}
+.tl-rail{position:absolute;left:0;right:0;height:6px;border-radius:999px;background:var(--rule)}
+.tl-sel{position:absolute;height:8px;border-radius:999px;background:#f59f00;pointer-events:none}
+.tl-track input[type="range"]{position:absolute;inset:0;width:100%;margin:0;background:transparent;pointer-events:none;-webkit-appearance:none;appearance:none}
+.tl-track input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;pointer-events:auto;cursor:ew-resize;width:20px;height:20px;border-radius:50%;background:var(--sel);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.tl-track input[type="range"]::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:20px;height:20px;border-radius:50%;background:var(--sel);border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+#tlB::-webkit-slider-thumb{background:var(--new)}
+#tlB::-moz-range-thumb{background:var(--new)}
+.tl-scale{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);gap:8px;flex-wrap:wrap}
+.tl-nudge{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tl-step{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink)}
+.tl-step b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--sel);color:#fff;font:700 11px/1 var(--display)}
+.tl-step.b b{background:var(--new)}
+.tl-step button{padding:3px 8px;font-size:13px;line-height:1;border-color:var(--rule);background:var(--land)}
+.tl-dbg{border-top:1px solid var(--rule);padding-top:6px;display:grid;gap:5px}
+.tl-dbg-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.tl-dbg-head button{padding:3px 8px;font-size:11px}
+.tl-dbg pre{margin:0;max-height:150px;overflow:auto;padding:6px 8px;border-radius:6px;background:var(--land);border:1px solid var(--rule);font:11px/1.35 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:var(--ink)}
+#tlErr:empty{display:none}
 .card .actions button{font-size:13px;padding:8px 10px}
 
 /* hike log */
@@ -153,7 +193,7 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
   .panel.collapsed{height:calc(48px + env(safe-area-inset-bottom,0px))}
   .panel.collapsed header{padding:2px 16px 8px;border-bottom:0;cursor:pointer}
   .panel.collapsed h1{font-size:20px}
-  .panel.collapsed h1 small,.panel.collapsed .stats,.panel.collapsed .actions,.panel.collapsed .status,.panel.collapsed .scroll{display:none}
+  .panel.collapsed h1 small,.panel.collapsed .stats,.panel.collapsed .actions,.panel.collapsed .status,.panel.collapsed .tabs,.panel.collapsed .scroll{display:none}
   header{padding:4px 16px 8px;gap:8px;touch-action:none;transition:padding .2s ease,gap .2s ease}
   header .actions button{padding:8px 8px}
   .panel.expanded header{padding:4px 16px 6px;gap:6px}
@@ -166,7 +206,43 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 </head>
 <body>
 <div class="app">
-  <div class="mapwrap"><div id="map" role="application" aria-label="Kort over vandreture"></div><div class="scale" id="scale"></div></div>
+  <div class="mapwrap">
+    <div id="map" role="application" aria-label="Kort over vandreture"></div>
+    <div class="scale" id="scale"></div>
+    <div class="timeline" id="timeline" hidden>
+      <div class="tl-head">
+        <div class="tl-info" id="tlInfo">Træk i A og B for at vælge stykket der skal klippes ud</div>
+        <div class="tl-actions">
+          <button class="primary" type="button" id="tlCut" disabled>Klip ud</button>
+          <button type="button" id="tlWrap" aria-pressed="false" title="Markér stykket henover start/slut i stedet for imellem A og B">⇄ Over start</button>
+          <button type="button" id="tlUndo" disabled>Fortryd</button>
+          <button type="button" id="tlDbgBtn" aria-pressed="false">Debug</button>
+          <button type="button" id="tlClose">Færdig</button>
+        </div>
+      </div>
+      <div class="tl-track">
+        <div class="tl-rail"></div>
+        <div class="tl-sel" id="tlSel"></div>
+        <div class="tl-sel" id="tlSel2" hidden></div>
+        <input type="range" id="tlA" min="0" max="100" value="0" aria-label="Start på klip (A)">
+        <input type="range" id="tlB" min="0" max="100" value="0" aria-label="Slut på klip (B)">
+      </div>
+      <div class="tl-scale">
+        <span id="tlMin">0,0 km</span>
+        <div class="tl-nudge">
+          <span class="tl-step a"><b>A</b><button type="button" data-step="a:-1" aria-label="A ét punkt tilbage">‹</button><button type="button" data-step="a:1" aria-label="A ét punkt frem">›</button></span>
+          <span class="tl-step b"><b>B</b><button type="button" data-step="b:-1" aria-label="B ét punkt tilbage">‹</button><button type="button" data-step="b:1" aria-label="B ét punkt frem">›</button></span>
+        </div>
+        <span id="tlMax"></span>
+      </div>
+      <div class="status err" id="tlErr"></div>
+      <div class="tl-actions" id="tlSuggest" hidden></div>
+      <div class="tl-dbg" id="tlDbg" hidden>
+        <div class="tl-dbg-head"><span>Klip-debug (state + log)</span><div><button type="button" id="tlDbgCopy">Kopiér</button> <button type="button" id="tlDbgClear">Ryd</button></div></div>
+        <pre id="tlDbgOut"></pre>
+      </div>
+    </div>
+  </div>
   <aside class="panel">
     <div class="grab" id="grab" role="button" tabindex="0" aria-label="Skub eller udvid panelet" aria-expanded="true"></div>
     <header>
@@ -184,33 +260,43 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
       </div>
       <div class="status" id="status" role="status" aria-live="polite">Indlæser…</div>
     </header>
+    <div class="tabs" role="tablist" aria-label="Visning">
+      <button class="tab" type="button" role="tab" id="tabHikes" aria-selected="true" aria-controls="paneHikes" data-tab="hikes">Mine ture</button>
+      <button class="tab" type="button" role="tab" id="tabBuild" aria-selected="false" aria-controls="paneBuild" data-tab="build">Byg rute <span class="tab-badge" id="genBadge" hidden></span></button>
+    </div>
     <div class="scroll" id="scroll">
-      <div id="compare"></div>
-      <h2>Byg en rute</h2>
-      <div class="gen-box">
-        <div class="gen-row">
-          <button class="chip" id="genPick" type="button" aria-pressed="false" title="Klik på kortet for at sætte startpunkt og evt. via-punkter">Vælg på kort</button>
-          <label class="gen-dist" title="Ønsket længde på rundturen">
-            <input type="number" id="genKm" min="1" max="40" step="0.5" value="8">
-            <span>km</span>
-          </label>
-          <label class="gen-check" title="Styr uden om stier du allerede har gået">
-            <input type="checkbox" id="genPreferNew" checked>
-            <span>Nyt terræn</span>
-          </label>
-        </div>
-        <div class="gen-pins" id="genPins"></div>
-        <p class="gen-hint" id="genHint">Tryk “Vælg på kort” og klik et startpunkt. Klik flere steder for punkter ruten skal igennem.</p>
-        <div class="gen-actions">
-          <button class="primary" id="genRun" type="button" disabled>Generér ruter</button>
-          <button id="genClear" type="button" hidden>Ryd punkter</button>
-        </div>
-        <div class="status" id="genStatus" role="status" aria-live="polite"></div>
-        <ul class="olist" id="genList"></ul>
+      <div id="paneHikes" role="tabpanel" aria-labelledby="tabHikes">
+        <div id="compare"></div>
+        <h2>År</h2>
+        <div class="chips" id="years"></div>
+        <div id="list"><p class="empty">Dine ture dukker op her, så snart de er hentet fra Drive. Du kan også trække en GPX-fil ind på kortet for at se den med det samme.</p></div>
       </div>
-      <h2>År</h2>
-      <div class="chips" id="years"></div>
-      <div id="list"><p class="empty">Dine ture dukker op her, så snart de er hentet fra Drive. Du kan også trække en GPX-fil ind på kortet for at se den med det samme.</p></div>
+      <div id="paneBuild" role="tabpanel" aria-labelledby="tabBuild" hidden>
+        <div class="gen-box">
+          <div class="gen-row">
+            <button class="chip" id="genPick" type="button" aria-pressed="false" title="Klik på kortet for at sætte startpunkt og evt. via-punkter">Vælg på kort</button>
+            <label class="gen-dist" title="Ønsket længde på rundturen">
+              <input type="number" id="genKm" min="1" max="40" step="0.5" value="8">
+              <span>km</span>
+            </label>
+            <label class="gen-check" title="Styr uden om stier du allerede har gået">
+              <input type="checkbox" id="genPreferNew" checked>
+              <span>Nyt terræn</span>
+            </label>
+          </div>
+          <div class="gen-pins" id="genPins"></div>
+          <p class="gen-hint" id="genHint">Tryk “Vælg på kort” og klik et startpunkt. Klik flere steder for punkter ruten skal igennem.</p>
+          <div class="gen-actions">
+            <button class="primary" id="genRun" type="button" disabled>Generér ruter</button>
+            <button id="genClear" type="button" hidden>Ryd punkter</button>
+          </div>
+          <div class="status" id="genStatus" role="status" aria-live="polite"></div>
+          <div class="gen-results" id="genResults" hidden>
+            <div class="gen-tabs" id="genList" role="tablist" aria-label="Ruteforslag"></div>
+            <div id="genDetail"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </aside>
 </div>
@@ -233,7 +319,7 @@ const nf1 = new Intl.NumberFormat('da-DK', {maximumFractionDigits: 1, minimumFra
 const nf0 = new Intl.NumberFormat('da-DK', {maximumFractionDigits: 0});
 const MONTHS = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
 
-const S = { tracks: [], byId: new Map(), selected: null, cand: null, hiddenYears: new Set(), grid: new Map(), lines: new Map(), token: null, files: new Map(), genRoutes: [] };
+const S = { tracks: [], byId: new Map(), selected: null, cand: null, hiddenYears: new Set(), grid: new Map(), lines: new Map(), token: null, orsKey: null, files: new Map(), genRoutes: [] };
 
 /* ---------- theme tokens for canvas ---------- */
 const tok = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -295,14 +381,56 @@ function debugPanel(){
   const lines = window.__vkLog = [];
   return msg => { lines.push(msg); if (lines.length > 400) lines.shift(); el.textContent = lines.slice(-60).join('\n'); el.scrollTop = el.scrollHeight; };
 }
+const STATE_KEY = 'vk_ui_state_v1';
+let uiRestoring = false;
+function loadUiState(){
+  try { return JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch { return null; }
+}
+const savedUi = loadUiState();
+let currentTab = 'hikes';
+function saveUiState(){
+  if (uiRestoring) return;
+  try {
+    const c = map.getCenter();
+    const compactRoutes = S.genRoutes.map(r => ({
+      genId: r.genId, name: r.name, title: r.title, startLabel: r.startLabel || null, pts: r.pts, bbox: r.bbox, color: r.color,
+    }));
+    const payload = {
+      view: { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5), zoom: map.getZoom() },
+      tab: currentTab,
+      hiddenYears: [...S.hiddenYears],
+      gen: {
+        start: GEN.start,
+        vias: GEN.vias,
+        km: parseFloat($('genKm').value) || 8,
+        preferNew: $('genPreferNew').checked,
+        routes: compactRoutes,
+        activeGenId: S.cand?.genId || null,
+      },
+    };
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(payload));
+    } catch {
+      payload.gen.routes = [];
+      payload.gen.activeGenId = null;
+      localStorage.setItem(STATE_KEY, JSON.stringify(payload));
+    }
+  } catch {}
+}
+
 const renderer = L.canvas({ tolerance: 6, padding: 0.3 });
-map.fitBounds(DK);
+if (savedUi?.view && Number.isFinite(savedUi.view.lat) && Number.isFinite(savedUi.view.lng) && Number.isFinite(savedUi.view.zoom)){
+  map.setView([savedUi.view.lat, savedUi.view.lng], savedUi.view.zoom);
+} else {
+  map.fitBounds(DK);
+}
 map.attributionControl.setPrefix(false);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-bidragydere' }).addTo(map);
 const trailsLayer = L.layerGroup().addTo(map);
 const routesLayer = L.layerGroup().addTo(map);
 const candLayer = L.layerGroup().addTo(map);
 const pinsLayer = L.layerGroup().addTo(map);
+const editLayer = L.layerGroup().addTo(map);
 const arrowsLayer = L.layerGroup().addTo(map);
 
 function zoomClass(){
@@ -312,9 +440,10 @@ function zoomClass(){
   const s = steps.find(v => v >= m * 0.6) || 100000; const px = 100 * s / m;
   $('scale').innerHTML = `${s >= 1000 ? nf0.format(s/1000) + ' km' : s + ' m'}<i style="width:${px.toFixed(0)}px"></i>`;
 }
-map.on('zoomend moveend', zoomClass); zoomClass();
+map.on('zoomend moveend', () => { zoomClass(); if (typeof renderGenControls === 'function') renderGenControls(); }); zoomClass();
 let lastColorKey = '';
 map.on('moveend', () => {
+  saveUiState();
   if (S.tracks.length){
     const cols = overlapColors(), key = [...cols].map(([k, v]) => k + v).join('|');
     if (key !== lastColorKey){ lastColorKey = key; redrawTrails(); return; }
@@ -444,7 +573,7 @@ function redrawTrails(){
     if (isSel) L.polyline(t.pts, { renderer, color: '#fff', weight: 9, opacity: 0.9, lineJoin: 'round', interactive: false }).addTo(trailsLayer);
     const pl = L.polyline(t.pts, { renderer, color: col, weight: isSel ? 5 : base.weight, opacity: isSel ? 1 : base.opacity, lineJoin: 'round' });
     pl.bindTooltip(`${t.name} · ${fmtDate(t.date)}`, { sticky: true, direction: 'top', offset: [0,-6] });
-    pl.on('click', () => { if (!GEN.picking) select(t.id, false); });
+    pl.on('click', () => { if (!GEN.picking && !EDIT.active) select(t.id, false); });
     pl.on('mouseover', () => { if (S.selected !== t.id){ pl.setStyle(own ? { weight: 5.5, opacity: 1 } : { color: C.sel, opacity: 1 }); pl.bringToFront(); } });
     pl.on('mouseout', () => { if (S.selected !== t.id) pl.setStyle({ color: col, ...base }); });
     pl.addTo(trailsLayer); S.lines.set(t.id, pl);
@@ -458,7 +587,8 @@ function drawCand(){
   const c = S.cand;
   if (c){
     for (const run of c.runs) L.polyline(run.pts, { renderer, color: run.known ? C.known : C.nw, weight: 5, opacity: 1, lineCap: 'round', interactive: false }).addTo(candLayer);
-    L.circleMarker(c.pts[0], { renderer, radius: 6, color: C.nw, weight: 3, fillColor: C.land, fillOpacity: 1, interactive: false }).addTo(candLayer);
+    const sm = L.circleMarker(c.pts[0], { renderer, radius: 6, color: C.nw, weight: 3, fillColor: C.land, fillOpacity: 1, interactive: !!c.startLabel }).addTo(candLayer);
+    if (c.startLabel) sm.bindTooltip(`Start: ${c.startLabel}`, { direction: 'top', offset: [0, -8] });
   }
   drawArrows();
 }
@@ -514,7 +644,7 @@ function renderYears(){
   const years = [...new Set(S.tracks.map(t => t.date.slice(0,4)))].filter(Boolean).sort();
   $('years').innerHTML = years.map(y => `<button class="chip" type="button" data-y="${y}" aria-pressed="${!S.hiddenYears.has(y)}">${y}</button>`).join('');
 }
-$('years').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const y = b.dataset.y; S.hiddenYears.has(y) ? S.hiddenYears.delete(y) : S.hiddenYears.add(y); renderYears(); renderList(); redrawTrails(); });
+$('years').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const y = b.dataset.y; S.hiddenYears.has(y) ? S.hiddenYears.delete(y) : S.hiddenYears.add(y); renderYears(); renderList(); redrawTrails(); saveUiState(); });
 
 function renderList(){
   if (!S.tracks.length){ return; }
@@ -582,19 +712,292 @@ function exportGpx(c){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function setCandidate(c, skipId){
-  S.cand = compare(c, skipId);
-  redrawTrails(); drawRoutes(); renderCompare();
-  map.flyToBounds(c.bbox, { padding: [40,40], maxZoom: 15, duration: 0.6 });
-  $('scroll').scrollTop = 0;
+const EDIT = { active: false, a: 0, b: 0, wrap: false, cum: [], busy: false, err: '', suggest: null, undo: new Map(), dbgOpen: false, dbgLog: [] };
+function fmtPt(p){ return p ? `[${p[0].toFixed(5)},${p[1].toFixed(5)}]` : 'null'; }
+function editDbg(msg){
+  const t = new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  EDIT.dbgLog.push(`[${t}] ${msg}`);
+  if (EDIT.dbgLog.length > 60) EDIT.dbgLog.shift();
+  renderEditDebug();
 }
-function renderCompare(){
-  const el = $('compare'), c = S.cand, t = S.byId.get(S.selected);
-  let h = '';
-  if (c){
-    const pct = c.totalKm ? Math.round(100 * c.knownKm / c.totalKm) : 0;
-    h += `<section class="card" aria-label="Sammenligning">
-      <div class="meta">${c.skipId ? 'Sammenlignet med dine andre ture' : c.genId ? 'Genereret rute · ' + esc(c.title) : 'Ny rute · ' + esc(c.title)}</div>
+function renderEditDebug(){
+  const box = $('tlDbg'), out = $('tlDbgOut'), btn = $('tlDbgBtn');
+  if (!box || !out || !btn) return;
+  box.hidden = !EDIT.dbgOpen;
+  btn.setAttribute('aria-pressed', String(EDIT.dbgOpen));
+  if (!EDIT.dbgOpen) return;
+  const c = S.cand, pts = c?.pts || [], maxIdx = Math.max(0, pts.length - 1);
+  const cum = EDIT.cum.length === pts.length ? EDIT.cum : cumulativeMeters(pts);
+  const lo = Math.min(EDIT.a, EDIT.b), hi = Math.max(EDIT.a, EDIT.b);
+  const direct = (pts[lo] && pts[hi]) ? Math.round(hav(pts[lo], pts[hi])) : 0;
+  const span = (cum[hi] != null && cum[lo] != null) ? Math.round(cum[hi] - cum[lo]) : 0;
+  const startEnd = pts.length > 1 ? Math.round(hav(pts[0], pts[maxIdx])) : 0;
+  const head = [
+    `ROUTE: ${c?.name || '?'} | pts=${pts.length} | km=${((cum[maxIdx] || 0) / 1000).toFixed(3)} | startEndM=${startEnd}`,
+    `START: ${fmtPt(pts[0])}  END: ${fmtPt(pts[maxIdx])}`,
+    `SCRUB: A=${EDIT.a} (${((cum[EDIT.a] || 0) / 1000).toFixed(3)}km ${fmtPt(pts[EDIT.a])}) | B=${EDIT.b} (${((cum[EDIT.b] || 0) / 1000).toFixed(3)}km ${fmtPt(pts[EDIT.b])})`,
+    `SEL:   lo=${lo}..hi=${hi} | span=${span}m | directAB=${direct}m | undo=${EDIT.undo.get(c?.genId)?.length || 0}`,
+    '--- LOG ---',
+    ...EDIT.dbgLog.slice(-20),
+  ].join('\n');
+  out.textContent = head;
+  out.scrollTop = out.scrollHeight;
+}
+function updateMapCursor(){
+  map.getContainer().classList.toggle('picking', GEN.picking);
+}
+function cumulativeMeters(pts){
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1], pts[i]));
+  return cum;
+}
+function renderTimeline(){
+  const tl = $('timeline'), c = S.cand;
+  const undoN = c?.genId ? (EDIT.undo.get(c.genId)?.length || 0) : 0;
+  const show = !!(EDIT.active && c && c.genId && (c.pts?.length >= 2 || undoN > 0));
+  tl.hidden = !show;
+  editLayer.clearLayers();
+  if (!show) return;
+
+  const pts = c.pts, maxIdx = pts.length - 1;
+  if (EDIT.cum.length !== pts.length) EDIT.cum = cumulativeMeters(pts);
+  const cum = EDIT.cum, totalKm = cum[maxIdx] / 1000;
+  EDIT.a = Math.max(0, Math.min(maxIdx, EDIT.a));
+  EDIT.b = Math.max(0, Math.min(maxIdx, EDIT.b));
+  const lo = Math.min(EDIT.a, EDIT.b), hi = Math.max(EDIT.a, EDIT.b);
+
+  const inA = $('tlA'), inB = $('tlB');
+  inA.max = String(maxIdx); inB.max = String(maxIdx);
+  inA.value = String(EDIT.a); inB.value = String(EDIT.b);
+  inA.disabled = EDIT.busy; inB.disabled = EDIT.busy;
+
+  const pLo = maxIdx ? (100 * lo / maxIdx) : 0;
+  const pHi = maxIdx ? (100 * hi / maxIdx) : 0;
+  if (EDIT.wrap && hi > lo){
+    $('tlSel').style.left = '0%';
+    $('tlSel').style.width = pLo + '%';
+    $('tlSel2').hidden = false;
+    $('tlSel2').style.left = pHi + '%';
+    $('tlSel2').style.width = Math.max(0, 100 - pHi) + '%';
+  } else {
+    $('tlSel').style.left = pLo + '%';
+    $('tlSel').style.width = Math.max(0, pHi - pLo) + '%';
+    $('tlSel2').hidden = true;
+  }
+  $('tlWrap').setAttribute('aria-pressed', String(EDIT.wrap));
+  $('tlWrap').disabled = EDIT.busy;
+  $('tlMin').textContent = '0,0 km';
+  $('tlMax').textContent = `${nf1.format(totalKm)} km`;
+  $('timeline').querySelectorAll('button[data-step]').forEach(btn => { btn.disabled = EDIT.busy; });
+
+  const selKm = EDIT.wrap
+    ? (cum[lo] + (cum[maxIdx] - cum[hi])) / 1000
+    : (cum[hi] - cum[lo]) / 1000;
+  const canCut = !EDIT.busy && hi > lo && (EDIT.wrap ? (hi - lo) >= 2 : (hi - lo) < maxIdx - 1);
+  $('tlCut').disabled = !canCut;
+  $('tlCut').textContent = EDIT.busy ? 'Klipper…' : 'Klip ud';
+  $('tlUndo').disabled = EDIT.busy || !undoN;
+  $('tlUndo').textContent = undoN ? `Fortryd (${undoN})` : 'Fortryd';
+  $('tlInfo').textContent = EDIT.busy
+    ? 'Syr ruten sammen…'
+    : hi > lo
+      ? `A: ${nf1.format(cum[EDIT.a] / 1000)} km · B: ${nf1.format(cum[EDIT.b] / 1000)} km · ${nf1.format(selKm)} km valgt${EDIT.wrap ? ' (over start)' : ''}`
+      : 'Træk i A og B på tidslinjen for at markere det stykke der skal klippes ud';
+  $('tlErr').textContent = EDIT.err || '';
+  const sug = $('tlSuggest');
+  if (EDIT.suggest){
+    sug.hidden = false;
+    const btns = [];
+    if (EDIT.suggest.loop){
+      btns.push(`<button type="button" id="tlUseSuggest">${esc(EDIT.suggest.loop.label)}</button>`);
+    }
+    if (EDIT.suggest.direct){
+      btns.push(`<button type="button" id="tlDirectCut">Forbind i lige linje (${EDIT.suggest.direct.m} m)</button>`);
+    }
+    sug.innerHTML = btns.join('');
+  } else {
+    sug.hidden = true;
+    sug.innerHTML = '';
+  }
+
+  if (hi > lo){
+    const hiSeg = EDIT.wrap ? [...pts.slice(hi), ...pts.slice(0, lo + 1)] : pts.slice(lo, hi + 1);
+    L.polyline(hiSeg, { renderer, color: '#ffd43b', weight: 8, opacity: 0.85, interactive: false }).addTo(editLayer);
+  }
+  L.marker(pts[EDIT.a], {
+    icon: L.divIcon({ className: '', html: '<div class="vk-pin">A</div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
+    interactive: false,
+  }).addTo(editLayer);
+  if (EDIT.b !== EDIT.a){
+    L.marker(pts[EDIT.b], {
+      icon: L.divIcon({ className: '', html: '<div class="vk-pin cut">B</div>', iconSize: [24, 24], iconAnchor: [12, 12] }),
+      interactive: false,
+    }).addTo(editLayer);
+  }
+  renderEditDebug();
+}
+function setEditMode(on){
+  EDIT.active = !!on;
+  EDIT.wrap = false;
+  EDIT.err = '';
+  EDIT.suggest = null;
+  if (EDIT.active && GEN.picking) setGenPicking(false);
+  if (EDIT.active && S.cand?.pts?.length){
+    EDIT.cum = cumulativeMeters(S.cand.pts);
+    EDIT.a = 0;
+    EDIT.b = 0;
+  }
+  updateMapCursor();
+  renderTimeline();
+  renderCompare();
+}
+function applyRoutePts(newPts, pushUndo, anchorIdx){
+  const c = S.cand;
+  if (!c || !c.genId || !newPts || newPts.length < 2) return;
+  if (pushUndo){
+    const stack = EDIT.undo.get(c.genId) || [];
+    stack.push(c.pts);
+    if (stack.length > 20) stack.shift();
+    EDIT.undo.set(c.genId, stack);
+  }
+  let s = 90, w = 180, nn = -90, e = -180;
+  for (const p of newPts){ s = Math.min(s, p[0]); nn = Math.max(nn, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); }
+  const updated = compare({ ...c, pts: newPts, bbox: [[s, w], [nn, e]] }, null);
+  const idx = S.genRoutes.findIndex(r => r.genId === c.genId);
+  if (idx >= 0) S.genRoutes[idx] = updated;
+  S.cand = updated;
+  EDIT.cum = cumulativeMeters(newPts);
+  const pos = Math.max(0, Math.min(newPts.length - 1, anchorIdx ?? 0));
+  EDIT.a = pos; EDIT.b = pos;
+  redrawTrails(); drawRoutes(); renderRoutes(); renderCompare(); renderTimeline(); saveUiState();
+}
+function undoRouteEdit(){
+  const c = S.cand;
+  if (!c || !c.genId || EDIT.busy) return;
+  const stack = EDIT.undo.get(c.genId);
+  if (!stack || !stack.length) return;
+  const prevPts = stack.pop();
+  EDIT.err = '';
+  applyRoutePts(prevPts, false, 0);
+}
+async function cutTimelineRange(){
+  const c = S.cand;
+  if (!EDIT.active || EDIT.busy || !c || !c.genId || !c.pts?.length) return;
+  EDIT.busy = true; EDIT.err = ''; EDIT.suggest = null; renderTimeline();
+  try {
+    GEN.cutPromise ??= import('./js/routeCut.js?v=2');
+    const { cutRouteRange } = await GEN.cutPromise;
+    const res = await cutRouteRange(c.pts, EDIT.a, EDIT.b, {
+      wrap: EDIT.wrap,
+      onDebug: msg => editDbg(msg),
+      routeSegment: async (waypoints, avoidPts, onDebug) => {
+        const orsKey = await ensureOrsKey();
+        if (!orsKey) throw new Error('Log ind med Google for at sy stykker sammen via OpenRouteService.');
+        GEN.orsPromise ??= import('./js/ors.js?v=6');
+        const { routeOrsSegment } = await GEN.orsPromise;
+        return routeOrsSegment(orsKey, waypoints, undefined, avoidPts, onDebug);
+      },
+    });
+    if (res.ok){
+      EDIT.wrap = false;
+      applyRoutePts(res.pts, true, res.anchorIdx);
+    } else {
+      EDIT.err = res.error || '';
+      if (res.suggest){
+        EDIT.suggest = {
+          loop: res.suggest.loop
+            ? {
+                a: res.suggest.loop.a,
+                b: res.suggest.loop.b,
+                label: `Markér hele sløjfen (${nf1.format(res.suggest.loop.kmA)} → ${nf1.format(res.suggest.loop.kmB)} km)`,
+              }
+            : null,
+          direct: res.suggest.direct || null,
+        };
+      }
+    }
+  } catch (err) {
+    EDIT.err = err?.message || String(err);
+    editDbg(`ERROR: ${EDIT.err}`);
+  } finally {
+    EDIT.busy = false;
+    renderTimeline();
+  }
+}
+$('tlA').addEventListener('input', e => { EDIT.a = +e.target.value; EDIT.err = ''; EDIT.suggest = null; renderTimeline(); });
+$('tlB').addEventListener('input', e => { EDIT.b = +e.target.value; EDIT.err = ''; EDIT.suggest = null; renderTimeline(); });
+$('timeline').addEventListener('click', e => {
+  if (e.target.closest('#tlUseSuggest') && EDIT.suggest?.loop){
+    EDIT.a = EDIT.suggest.loop.a; EDIT.b = EDIT.suggest.loop.b;
+    EDIT.err = ''; EDIT.suggest = null;
+    renderTimeline();
+    return;
+  }
+  if (e.target.closest('#tlDirectCut') && EDIT.suggest?.direct && S.cand?.pts?.length){
+    const { lo, hi, wrap } = EDIT.suggest.direct;
+    const pts = S.cand.pts;
+    const newPts = wrap
+      ? [...pts.slice(lo, hi + 1), pts[lo]]
+      : [...pts.slice(0, lo + 1), ...pts.slice(hi)];
+    EDIT.err = ''; EDIT.suggest = null; EDIT.wrap = false;
+    if (newPts.length >= 3){
+      editDbg(`DIRECT-LINE forced: lo=${lo}..hi=${hi} wrap=${!!wrap} -> newPts=${newPts.length}`);
+      applyRoutePts(newPts, true, wrap ? 0 : lo);
+    }
+    return;
+  }
+  const b = e.target.closest('button[data-step]');
+  if (!b || EDIT.busy || !S.cand?.pts?.length) return;
+  const [which, delta] = b.dataset.step.split(':');
+  const maxIdx = S.cand.pts.length - 1;
+  EDIT[which] = Math.max(0, Math.min(maxIdx, EDIT[which] + Number(delta)));
+  EDIT.err = ''; EDIT.suggest = null;
+  renderTimeline();
+});
+$('tlCut').addEventListener('click', cutTimelineRange);
+$('tlWrap').addEventListener('click', () => { EDIT.wrap = !EDIT.wrap; EDIT.err = ''; EDIT.suggest = null; renderTimeline(); });
+$('tlUndo').addEventListener('click', undoRouteEdit);
+$('tlClose').addEventListener('click', () => setEditMode(false));
+$('tlDbgBtn').addEventListener('click', () => { EDIT.dbgOpen = !EDIT.dbgOpen; renderEditDebug(); });
+$('tlDbgClear').addEventListener('click', () => { EDIT.dbgLog = []; renderEditDebug(); });
+$('tlDbgCopy').addEventListener('click', () => {
+  navigator.clipboard?.writeText($('tlDbgOut').textContent).then(() => {
+    $('tlDbgCopy').textContent = 'Kopieret!';
+    setTimeout(() => { $('tlDbgCopy').textContent = 'Kopiér'; }, 1200);
+  }).catch(() => {});
+});
+
+function setTab(tab){
+  const build = tab === 'build';
+  currentTab = build ? 'build' : 'hikes';
+  $('tabHikes').setAttribute('aria-selected', String(!build));
+  $('tabBuild').setAttribute('aria-selected', String(build));
+  $('paneHikes').hidden = build;
+  $('paneBuild').hidden = !build;
+  if (!build && GEN.picking) setGenPicking(false);
+  if (!build && EDIT.active) setEditMode(false);
+  saveUiState();
+}
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab);
+});
+
+function setCandidate(c, skipId, opts = {}){
+  const isGen = !!c.genId;
+  if (EDIT.active && S.cand?.genId !== c.genId) setEditMode(false);
+  S.cand = (isGen && c.runs) ? c : compare(c, skipId);
+  redrawTrails(); drawRoutes(); renderRoutes(); renderCompare();
+  if (!opts.noFly) map.flyToBounds(c.bbox, { padding: [40,40], maxZoom: 15, duration: isGen ? 0.35 : 0.6 });
+  if (!isGen){
+    setTab('hikes');
+    $('scroll').scrollTop = 0;
+  }
+  saveUiState();
+}
+function compareCardHtml(c){
+  const pct = c.totalKm ? Math.round(100 * c.knownKm / c.totalKm) : 0;
+  return `<section class="card" aria-label="Sammenligning">
+      <div class="meta">${c.skipId ? 'Sammenlignet med dine andre ture' : c.genId ? `${nf1.format(c.totalKm)} km · ${esc(c.title)}` : 'Ny rute · ' + esc(c.title)}</div>
       <h3>${esc(c.name)}</h3>
       <div class="split" title="${pct}% kendt"><i style="width:${pct}%"></i></div>
       <div class="legend"><span style="--c:var(--known)">Gået før · ${nf1.format(c.knownKm)} km (${pct}%)</span><span style="--c:var(--new)">Nyt · ${nf1.format(c.totalKm - c.knownKm)} km</span></div>
@@ -602,14 +1005,21 @@ function renderCompare(){
       <div class="actions">
         ${!c.skipId && c.b64 ? `<button class="primary" type="button" id="save" ${S.token ? '' : 'disabled'}>Gem i Drive</button>` : ''}
         ${!c.skipId && !c.b64 ? `<button class="primary" type="button" id="dlGpx">Download GPX</button>` : ''}
+        ${c.genId ? `<button type="button" id="editToggle" aria-pressed="${EDIT.active}">${EDIT.active ? 'Luk klipper' : 'Klip rute'}</button>` : ''}
         ${c.osmUrl ? `<a class="btn" href="${esc(c.osmUrl)}" target="_blank" rel="noopener">OpenStreetMap</a>` : ''}
-        <button type="button" id="clear">Luk sammenligning</button>
+        <button type="button" id="clear">${c.genId ? 'Skjul' : 'Luk sammenligning'}</button>
       </div>
       <div class="status" id="saveStatus"></div>
     </section>`;
+}
+function renderCompare(){
+  const el = $('compare'), genEl = $('genDetail'), c = S.cand, t = S.byId.get(S.selected);
+  let h = '';
+  if (c && !c.genId){
+    h = compareCardHtml(c);
   } else if (t){
     const span = fmtSpan(t.start, t.dur);
-    h += `<section class="card" aria-label="Valgt tur">
+    h = `<section class="card" aria-label="Valgt tur">
       <div class="meta">${fmtDate(t.date)}${span ? ` · ${span}` : ''}</div>
       <h3>${esc(t.name)}</h3>
       <dl class="kv"><dt>Distance</dt><dd>${nf1.format(t.km)} km</dd><dt>Tid</dt><dd>${fmtDur(t.dur)}</dd><dt>Stigning</dt><dd>${t.gain ? '+' + t.gain + ' m' : '–'}</dd><dt>Nyt terræn</dt><dd>${nf1.format(t.newKm)} km (${t.km ? Math.round(100*t.newKm/t.km) : 0}%)</dd></dl>
@@ -621,15 +1031,19 @@ function renderCompare(){
     </section>`;
   }
   el.innerHTML = h;
+  genEl.innerHTML = (c && c.genId) ? compareCardHtml(c) : '';
 }
-$('compare').addEventListener('click', e => {
+function onCompareClick(e){
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'clear'){ S.cand = null; redrawTrails(); drawRoutes(); renderCompare(); }
+  if (b.id === 'clear'){ if (EDIT.active) setEditMode(false); S.cand = null; redrawTrails(); drawRoutes(); renderRoutes(); renderCompare(); saveUiState(); }
   else if (b.id === 'cmpSel'){ const t = S.byId.get(S.selected); if (t) setCandidate({ name: t.name, title: t.title, pts: t.pts, bbox: t.bbox }, t.id); }
   else if (b.id === 'save') saveToDrive(b);
   else if (b.id === 'dlGpx' && S.cand) exportGpx(S.cand);
+  else if (b.id === 'editToggle') setEditMode(!EDIT.active);
   else if (b.dataset.id) select(b.dataset.id, false);
-});
+}
+$('compare').addEventListener('click', onCompareClick);
+$('genDetail').addEventListener('click', onCompareClick);
 
 /* ---------- new GPX from file ---------- */
 async function readFile(f){
@@ -661,19 +1075,21 @@ const GEN_DEFAULTS = {
   avoidRepetitions: 9,
   beachWalking: true,
 };
-const GEN = { picking: false, start: null, vias: [], ctrl: null, running: false, modPromise: null };
+const GEN = { picking: false, start: null, vias: [], ctrl: null, running: false, modPromise: null, orsPromise: null };
 
 function setGenStatus(msg, err, pct){
   const el = $('genStatus'); el.classList.toggle('err', !!err);
   if (!msg){ el.innerHTML = ''; return; }
-  const bar = pct != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></div>` : '';
-  el.innerHTML = `<div class="gen-status-row">${GEN.running ? '<span class="spin" aria-hidden="true"></span>' : ''}<span>${esc(msg)}</span></div>${bar}`;
+  const busy = pct != null;
+  const bar = busy ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></div>` : '';
+  el.innerHTML = `<div class="gen-status-row">${busy ? '<span class="spin" aria-hidden="true"></span>' : ''}<span>${esc(msg)}</span></div>${bar}`;
 }
 function setGenPicking(on){
   GEN.picking = !!on;
+  if (GEN.picking && EDIT.active) setEditMode(false);
   $('genPick').setAttribute('aria-pressed', String(GEN.picking));
   $('genPick').textContent = GEN.picking ? 'Færdig med kort' : 'Vælg på kort';
-  map.getContainer().classList.toggle('picking', GEN.picking);
+  updateMapCursor();
   renderGenControls();
 }
 function removeGenPin(which){
@@ -682,7 +1098,7 @@ function removeGenPin(which){
   } else {
     GEN.vias.splice(which, 1);
   }
-  renderGenPins(); renderGenControls();
+  renderGenPins(); renderGenControls(); saveUiState();
 }
 function renderGenPins(){
   pinsLayer.clearLayers();
@@ -695,7 +1111,7 @@ function renderGenPins(){
   if (GEN.start){
     const m = L.marker([GEN.start.lat, GEN.start.lng], { icon: makeIcon('S', false), draggable: true });
     m.bindTooltip('Start (træk for at flytte · klik for at slette)', { direction: 'top', offset: [0, -10] });
-    m.on('dragend', () => { const ll = m.getLatLng(); GEN.start = { lat: ll.lat, lng: ll.lng }; renderGenControls(); });
+    m.on('dragend', () => { const ll = m.getLatLng(); GEN.start = { lat: ll.lat, lng: ll.lng }; renderGenControls(); saveUiState(); });
     m.on('click', e => { L.DomEvent.stopPropagation(e); removeGenPin('start'); });
     m.on('contextmenu', e => { L.DomEvent.stopPropagation(e); removeGenPin('start'); });
     m.addTo(pinsLayer);
@@ -703,7 +1119,7 @@ function renderGenPins(){
   GEN.vias.forEach((v, idx) => {
     const m = L.marker([v.lat, v.lng], { icon: makeIcon(String(idx + 1), true), draggable: true });
     m.bindTooltip(`Via ${idx + 1} (træk for at flytte · klik for at slette)`, { direction: 'top', offset: [0, -10] });
-    m.on('dragend', () => { const ll = m.getLatLng(); GEN.vias[idx] = { lat: ll.lat, lng: ll.lng }; renderGenControls(); });
+    m.on('dragend', () => { const ll = m.getLatLng(); GEN.vias[idx] = { lat: ll.lat, lng: ll.lng }; renderGenControls(); saveUiState(); });
     m.on('click', e => { L.DomEvent.stopPropagation(e); removeGenPin(idx); });
     m.on('contextmenu', e => { L.DomEvent.stopPropagation(e); removeGenPin(idx); });
     m.addTo(pinsLayer);
@@ -720,16 +1136,18 @@ function renderGenControls(){
   });
   pinsEl.innerHTML = h;
 
+  const areaReady = map.getZoom() >= 10;
   const hint = $('genHint');
   if (GEN.picking && !GEN.start) hint.textContent = 'Klik på kortet for at sætte startpunktet.';
   else if (GEN.picking) hint.textContent = 'Klik flere steder på kortet for punkter ruten skal igennem (eller træk i nålene).';
-  else if (!GEN.start) hint.textContent = 'Tryk “Vælg på kort” og klik et startpunkt. Klik flere steder for punkter ruten skal igennem.';
+  else if (!GEN.start && areaReady) hint.textContent = 'Tryk “Find ruter i dette område” for at udforske det synlige kort (prioriterer stationer & P-pladser) — eller sæt egne punkter.';
+  else if (!GEN.start) hint.textContent = 'Zoom tættere ind for at finde ruter i området — eller tryk “Vælg på kort” for at sætte et startpunkt.';
   else hint.textContent = GEN.vias.length
     ? `Rundtur fra start gennem ${GEN.vias.length} ${GEN.vias.length === 1 ? 'punkt' : 'punkter'}. Træk i nålene for at justere.`
     : 'Rundtur fra startpunktet. Tryk “Vælg på kort” hvis ruten også skal forbi bestemte steder.';
 
-  $('genRun').disabled = !GEN.start && !GEN.running;
-  $('genRun').textContent = GEN.running ? 'Annullér' : 'Generér ruter';
+  $('genRun').disabled = !GEN.running && !GEN.start && !areaReady;
+  $('genRun').textContent = GEN.running ? 'Annullér' : (GEN.start ? 'Generér ruter' : 'Find ruter i dette område');
   $('genClear').hidden = !GEN.start && !GEN.vias.length && !S.genRoutes.length;
 }
 function drawRoutes(){
@@ -740,18 +1158,22 @@ function drawRoutes(){
     const op = S.cand ? 0.25 : 0.78;
     const pl = L.polyline(r.pts, { renderer, color: r.color || '#0ca678', weight: 3.5, opacity: op, dashArray: '6 5', lineJoin: 'round' });
     pl.bindTooltip(`${r.name} · ${nf1.format(r.totalKm)} km · ${pctNew}% nyt`, { sticky: true, direction: 'top', offset: [0, -6] });
-    pl.on('click', () => setCandidate(r, null));
+    pl.on('click', () => { if (!EDIT.active){ setTab('build'); setCandidate(r, null); } });
     pl.on('mouseover', () => pl.setStyle({ weight: 5.5, opacity: 1 }));
     pl.on('mouseout', () => pl.setStyle({ weight: 3.5, opacity: op }));
     pl.addTo(routesLayer);
   }
 }
 function renderRoutes(){
-  const el = $('genList');
+  const el = $('genList'), wrap = $('genResults'), badge = $('genBadge');
+  badge.hidden = !S.genRoutes.length;
+  badge.textContent = String(S.genRoutes.length);
+  wrap.hidden = !S.genRoutes.length;
   if (!S.genRoutes.length){ el.innerHTML = ''; return; }
   el.innerHTML = S.genRoutes.map((r, i) => {
     const pctNew = r.totalKm ? Math.round(100 * (r.totalKm - r.knownKm) / r.totalKm) : 0;
-    return `<li><button type="button" data-ri="${i}"><span><i class="gen-sw" style="background:${r.color}"></i>${esc(r.name)}</span><span class="rmeta">${nf1.format(r.totalKm)} km · <span class="rnew">${pctNew}% nyt</span></span></button></li>`;
+    const active = S.cand && S.cand.genId === r.genId;
+    return `<button class="gen-tab${active ? ' active' : ''}" type="button" role="tab" aria-selected="${active}" data-ri="${i}"><span class="gt-top"><i class="gen-sw" style="background:${r.color}"></i>${esc(r.name)}</span><span class="gt-meta">${nf1.format(r.totalKm)} km · <span class="rnew">${pctNew}% nyt</span></span></button>`;
   }).join('');
 }
 function visitedCellsNear(start, vias, targetKm){
@@ -771,9 +1193,25 @@ function visitedCellsNear(start, vias, targetKm){
   }
   return out.size ? out : null;
 }
+function scoreAreaStart(pt, km, preferNew){
+  if (!preferNew || !S.grid.size) return 0.5;
+  const rM = Math.max(400, km * 180);
+  const dLat = rM / 111320;
+  const dLng = rM / (111320 * Math.max(Math.cos(pt.lat * rad), 0.2));
+  let hits = 0, total = 0;
+  for (let i = -2; i <= 2; i++){
+    for (let j = -2; j <= 2; j++){
+      total++;
+      const p = [pt.lat + (i / 2) * dLat, pt.lng + (j / 2) * dLng];
+      if (near(S.grid, p, -1)) hits++;
+    }
+  }
+  return 1 - hits / total;
+}
 async function runGenerator(){
   if (GEN.running){ GEN.ctrl?.abort(); return; }
-  if (!GEN.start) return;
+  const areaMode = !GEN.start;
+  if (areaMode && map.getZoom() < 10) return;
   const km = Math.max(1, Math.min(40, parseFloat($('genKm').value) || 8));
   $('genKm').value = String(km);
   setGenPicking(false);
@@ -782,43 +1220,102 @@ async function runGenerator(){
   renderGenControls();
   setGenStatus('Indlæser rutemotor…', false, 2);
   try {
-    GEN.modPromise ??= import('./js/gentrail/generateHikes.js');
-    const { generateHikes } = await GEN.modPromise;
     const preferNew = $('genPreferNew').checked;
-    const visitedCells = preferNew ? visitedCellsNear(GEN.start, GEN.vias, km) : null;
-    const result = await generateHikes({
-      start: GEN.start,
-      viaPoints: GEN.vias,
-      targetDistanceKm: km,
-      candidateCount: 5,
-      preferences: { ...GEN_DEFAULTS },
-      visitedCells,
-    }, (status, info) => {
-      setGenStatus(status, false, info?.percent ?? 0);
-    }, GEN.ctrl.signal);
+    const orsKey = await ensureOrsKey();
+    const viaLabel = GEN.vias.length ? ` · ${GEN.vias.length} via-punkt${GEN.vias.length === 1 ? '' : 'er'}` : '';
+    let built = [];
 
-    const built = (result.routes || []).map((item, idx) => {
-      const pts = item.route.coordinates.map(c => [+c.lat.toFixed(5), +c.lng.toFixed(5)]);
-      let s = 90, w = 180, nn = -90, e = -180;
-      for (const p of pts){ s = Math.min(s, p[0]); nn = Math.max(nn, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); }
-      const score = Math.round(item.score?.total ?? 0);
-      const base = {
-        genId: `gen-${Date.now()}-${idx}`,
-        name: `Forslag ${idx + 1}`,
-        title: `score ${score}/100${GEN.vias.length ? ` · ${GEN.vias.length} via-punkt${GEN.vias.length === 1 ? '' : 'er'}` : ''}`,
-        pts,
-        bbox: [[s, w], [nn, e]],
-        color: item.color || '#0ca678',
-      };
-      return compare(base, null);
-    });
+    if (orsKey){
+      GEN.orsPromise ??= import('./js/ors.js?v=6');
+      const { generateOrsHikes, generateAreaOrsHikes } = await GEN.orsPromise;
+      const b = map.getBounds();
+      const result = areaMode
+        ? await generateAreaOrsHikes({
+            apiKey: orsKey,
+            bounds: { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
+            targetDistanceKm: km,
+            candidateCount: 5,
+            scoreStart: pt => scoreAreaStart(pt, km, preferNew),
+          }, (status, info) => {
+            setGenStatus(status, false, info?.percent ?? 0);
+          }, GEN.ctrl.signal)
+        : await generateOrsHikes({
+            apiKey: orsKey,
+            start: GEN.start,
+            viaPoints: GEN.vias,
+            targetDistanceKm: km,
+            candidateCount: 5,
+          }, (status, info) => {
+            setGenStatus(status, false, info?.percent ?? 0);
+          }, GEN.ctrl.signal);
+
+      const colors = ['#ef6c3e', '#35a878', '#4c7fe8', '#b66de0', '#e5aa2f'];
+      built = (result.routes || []).map((item, idx) => {
+        const pts = item.pts;
+        let s = 90, w = 180, nn = -90, e = -180;
+        for (const p of pts){ s = Math.min(s, p[0]); nn = Math.max(nn, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); }
+        const startLabel = item.startLabel || null;
+        const base = {
+          genId: `gen-${Date.now()}-${idx}`,
+          name: `Forslag ${idx + 1}`,
+          title: startLabel ? `Start: ${startLabel}` : (areaMode ? 'Områdeforslag' : `OpenRouteService${viaLabel}`),
+          startLabel,
+          pts,
+          bbox: [[s, w], [nn, e]],
+          color: item.color || colors[idx % colors.length],
+        };
+        return compare(base, null);
+      });
+      built.sort((a, b) => {
+        if (preferNew && S.grid.size){
+          const aNew = a.totalKm ? (a.totalKm - a.knownKm) / a.totalKm : 0;
+          const bNew = b.totalKm ? (b.totalKm - b.knownKm) / b.totalKm : 0;
+          if (Math.abs(bNew - aNew) > 0.02) return bNew - aNew;
+        }
+        return Math.abs(a.totalKm - km) - Math.abs(b.totalKm - km);
+      });
+      built.forEach((r, i) => { r.name = `Forslag ${i + 1}`; r.color = colors[i % colors.length]; });
+    } else if (areaMode){
+      throw new Error('Log ind med Google (for HeiGIT-nøglen) for at udforske et område uden startpunkt, eller sæt et startpunkt på kortet.');
+    } else {
+      GEN.modPromise ??= import('./js/gentrail/generateHikes.js');
+      const { generateHikes } = await GEN.modPromise;
+      const visitedCells = preferNew ? visitedCellsNear(GEN.start, GEN.vias, km) : null;
+      const result = await generateHikes({
+        start: GEN.start,
+        viaPoints: GEN.vias,
+        targetDistanceKm: km,
+        candidateCount: 5,
+        preferences: { ...GEN_DEFAULTS },
+        visitedCells,
+      }, (status, info) => {
+        setGenStatus(status, false, info?.percent ?? 0);
+      }, GEN.ctrl.signal);
+
+      built = (result.routes || []).map((item, idx) => {
+        const pts = item.route.coordinates.map(c => [+c.lat.toFixed(5), +c.lng.toFixed(5)]);
+        let s = 90, w = 180, nn = -90, e = -180;
+        for (const p of pts){ s = Math.min(s, p[0]); nn = Math.max(nn, p[0]); w = Math.min(w, p[1]); e = Math.max(e, p[1]); }
+        const score = Math.round(item.score?.total ?? 0);
+        const base = {
+          genId: `gen-${Date.now()}-${idx}`,
+          name: `Forslag ${idx + 1}`,
+          title: `score ${score}/100${viaLabel}`,
+          pts,
+          bbox: [[s, w], [nn, e]],
+          color: item.color || '#0ca678',
+        };
+        return compare(base, null);
+      });
+    }
     S.genRoutes = built;
     drawRoutes(); renderRoutes();
     if (built.length){
       setCandidate(built[0], null);
-      setGenStatus(`Fandt ${built.length} ${built.length === 1 ? 'forslag' : 'forslag'}. Klik på et forslag for at se nyt terræn og hente GPX.`);
+      setGenStatus(`Fandt ${built.length} forslag.`);
     } else {
       setGenStatus('Ingen ruter fundet i dette område. Prøv et andet startpunkt eller en anden længde.', true);
+      saveUiState();
     }
   } catch (e) {
     if (e?.name === 'AbortError'){
@@ -837,8 +1334,10 @@ map.on('click', e => {
   const pt = { lat: e.latlng.lat, lng: e.latlng.lng };
   if (!GEN.start) GEN.start = pt;
   else GEN.vias.push(pt);
-  renderGenPins(); renderGenControls();
+  renderGenPins(); renderGenControls(); saveUiState();
 });
+$('genKm').addEventListener('change', saveUiState);
+$('genPreferNew').addEventListener('change', saveUiState);
 $('genPick').addEventListener('click', () => setGenPicking(!GEN.picking));
 $('genRun').addEventListener('click', runGenerator);
 $('genClear').addEventListener('click', () => {
@@ -846,7 +1345,7 @@ $('genClear').addEventListener('click', () => {
   GEN.start = null; GEN.vias = []; S.genRoutes = [];
   if (S.cand?.genId){ S.cand = null; redrawTrails(); renderCompare(); }
   setGenPicking(false);
-  renderGenPins(); drawRoutes(); renderRoutes(); setGenStatus(''); renderGenControls();
+  renderGenPins(); drawRoutes(); renderRoutes(); setGenStatus(''); renderGenControls(); saveUiState();
 });
 $('genPins').addEventListener('click', e => {
   const b = e.target.closest('button[data-rm]'); if (!b) return;
@@ -856,6 +1355,36 @@ $('genList').addEventListener('click', e => {
   const b = e.target.closest('button[data-ri]'); if (!b) return;
   const r = S.genRoutes[+b.dataset.ri]; if (r) setCandidate(r, null);
 });
+$('genList').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const b = e.target.closest('button[data-ri]'); if (!b || !S.genRoutes.length) return;
+  e.preventDefault();
+  const next = (+b.dataset.ri + (e.key === 'ArrowRight' ? 1 : -1) + S.genRoutes.length) % S.genRoutes.length;
+  setCandidate(S.genRoutes[next], null);
+  $('genList').querySelector(`button[data-ri="${next}"]`)?.focus();
+});
+if (savedUi){
+  uiRestoring = true;
+  try {
+    if (Array.isArray(savedUi.hiddenYears)) savedUi.hiddenYears.forEach(y => S.hiddenYears.add(y));
+    if (savedUi.gen){
+      if (savedUi.gen.start) GEN.start = savedUi.gen.start;
+      if (Array.isArray(savedUi.gen.vias)) GEN.vias = savedUi.gen.vias;
+      if (Number.isFinite(savedUi.gen.km)) $('genKm').value = String(savedUi.gen.km);
+      if (typeof savedUi.gen.preferNew === 'boolean') $('genPreferNew').checked = savedUi.gen.preferNew;
+      if (Array.isArray(savedUi.gen.routes) && savedUi.gen.routes.length){
+        S.genRoutes = savedUi.gen.routes.map(r => compare(r, null));
+        const active = S.genRoutes.find(r => r.genId === savedUi.gen.activeGenId) || S.genRoutes[0];
+        if (active) setCandidate(active, null, { noFly: true });
+      }
+      renderGenPins(); drawRoutes(); renderRoutes();
+    }
+    if (savedUi.tab === 'build' || savedUi.tab === 'hikes') setTab(savedUi.tab);
+    if (savedUi.view) refresh.fitted = true;
+  } finally {
+    uiRestoring = false;
+  }
+}
 renderGenControls();
 
 /* ---------- Google Drive ---------- */
@@ -916,12 +1445,46 @@ async function listFolder(){
   } while (pageToken);
   return files;
 }
+const ORS_KEY_FILE = /^(\.heigit|heigit-api-key(\.txt)?)$/i;
+function loadOrsKey(){
+  try { return sessionStorage.getItem('vk_ors_key') || null; } catch { return null; }
+}
+function storeOrsKey(key){
+  const clean = key ? String(key).replace(/^\uFEFF/, '').trim() : null;
+  S.orsKey = clean || null;
+  try { clean ? sessionStorage.setItem('vk_ors_key', clean) : sessionStorage.removeItem('vk_ors_key'); } catch {}
+}
+async function fetchOrsKeyFromDrive(files){
+  const f = files.find(x => ORS_KEY_FILE.test((x.title || '').trim()));
+  if (!f) return null;
+  try {
+    const url = f.mimeType === 'application/vnd.google-apps.document'
+      ? `${API}/files/${encodeURIComponent(f.id)}/export?mimeType=text%2Fplain`
+      : `${API}/files/${encodeURIComponent(f.id)}?alt=media`;
+    const text = await (await api(url)).text();
+    const key = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/)[0].trim();
+    if (key){ storeOrsKey(key); return key; }
+  } catch {}
+  return null;
+}
+async function ensureOrsKey(){
+  if (S.orsKey) return S.orsKey;
+  if (!S.token) return null;
+  try {
+    const files = await listFolder();
+    return await fetchOrsKeyFromDrive(files);
+  } catch {
+    return null;
+  }
+}
+
 let syncing = false;
 async function sync(){
   if (syncing || !S.token) return; syncing = true; renderLogin();
   try {
     setStatus('Henter filliste fra “Vandreture gpx”…', false, 0);
     const files = await listFolder();
+    await fetchOrsKeyFromDrive(files);
     const gpx = files.filter(f => /\.gpx$/i.test(f.title || '') || /gpx/i.test(f.mimeType || ''));
     S.files = new Map(gpx.map(f => [f.id, f]));
     const ids = new Set(gpx.map(f => f.id));
@@ -954,8 +1517,13 @@ async function sync(){
 }
 function refresh(fit){
   rebuild(); renderStats(); renderYears(); renderList();
-  if (S.cand) S.cand = compare(S.cand, S.cand.skipId);
-  if (S.genRoutes.length){ S.genRoutes = S.genRoutes.map(r => compare(r, null)); drawRoutes(); renderRoutes(); }
+  if (S.genRoutes.length){ S.genRoutes = S.genRoutes.map(r => compare(r, null)); }
+  if (S.cand){
+    S.cand = S.cand.genId
+      ? (S.genRoutes.find(r => r.genId === S.cand.genId) || compare(S.cand, S.cand.skipId))
+      : compare(S.cand, S.cand.skipId);
+  }
+  drawRoutes(); renderRoutes();
   redrawTrails(); renderCompare();
   if (fit && !S.selected && !S.cand && !refresh.fitted){
     const dk = S.tracks.filter(t => t.bbox[0][0] > 54.4 && t.bbox[1][0] < 57.9 && t.bbox[0][1] > 7.8 && t.bbox[1][1] < 15.3);
@@ -985,7 +1553,7 @@ $('reload').addEventListener('click', sync);
 $('login').addEventListener('click', async () => {
   if (S.token){
     try { google.accounts.oauth2.revoke(S.token.access); } catch {}
-    storeToken(null); setStatus('Logget ud. Turene i denne browser bliver vist, indtil du logger ind igen.'); return;
+    storeToken(null); storeOrsKey(null); setStatus('Logget ud. Turene i denne browser bliver vist, indtil du logger ind igen.'); return;
   }
   try { await requestToken(SCOPE_READ); await sync(); } catch (e) { setStatus(driveMsg(e), true); }
 });
@@ -1080,7 +1648,7 @@ $('scroll').addEventListener('touchend', e => {
   const cached = await idb.all();
   const n = cached ? cached.length : 0;
   if (n){ for (const t of cached){ t.gpxName ??= t.name; t.name = nameFromFile(t.title) || t.gpxName || 'Uden navn'; } S.tracks = cached; refresh(true); }
-  S.token = loadToken(); renderLogin(); renderCompare();
+  S.token = loadToken(); S.orsKey = loadOrsKey(); renderLogin(); renderCompare();
   if (S.token){ if (n) setStatus(`${n} ture fra sidste besøg · tjekker Drive…`); sync(); }
   else if (!CLIENT_ID) setStatus(driveMsg({ code: 'no_client' }), true);
   else setStatus(n ? `${n} ture fra sidste besøg. Log ind for at hente nye.` : 'Log ind med Google for at hente dine ture fra “Vandreture gpx”.');

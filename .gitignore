@@ -2,3 +2,5 @@
 gpx/
 *.gpx
 __pycache__/
+.heigit
+heigit-api-key

@@ -2,19 +2,13 @@ export function buildFeatureQuery(bounds) {
   const [west, south, east, north] = bounds;
   const bbox = `${south},${west},${north},${east}`;
   return `
-[out:json][timeout:25];
+[out:json][timeout:15];
 (
-  way["landuse"~"forest|grass|meadow"](${bbox});
-  way["landuse"~"residential|commercial|retail|industrial"](${bbox});
-  way["natural"~"wood|water|beach"](${bbox});
-  way["natural"="coastline"](${bbox});
-  way["leisure"~"nature_reserve|park|garden|recreation_ground"](${bbox});
-  way["waterway"~"river|stream"](${bbox});
-  node["natural"="beach"](${bbox});
-  way["highway"~"motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|service|unclassified|living_street|path|footway|track|steps|pedestrian"](${bbox});
-  relation["type"~"multipolygon|boundary"]["landuse"~"forest|grass|meadow|residential|commercial|retail|industrial"](${bbox});
-  relation["type"~"multipolygon|boundary"]["natural"~"wood|water|beach"](${bbox});
-  relation["type"~"multipolygon|boundary"]["leisure"~"nature_reserve|park|garden|recreation_ground"](${bbox});
+  way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|service|unclassified|living_street|path|footway|track|steps|pedestrian)$"](${bbox});
+  way["landuse"~"^(forest|grass|meadow)$"](${bbox});
+  way["natural"~"^(wood|water|beach|coastline)$"](${bbox});
+  way["leisure"~"^(nature_reserve|park|recreation_ground)$"](${bbox});
+  way["waterway"~"^(river|stream)$"](${bbox});
 );
 out geom;
 `.trim();
@@ -24,12 +18,9 @@ export function buildLightweightFeatureQuery(bounds) {
   const [west, south, east, north] = bounds;
   const bbox = `${south},${west},${north},${east}`;
   return `
-[out:json][timeout:25];
+[out:json][timeout:15];
 (
-  way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|service|unclassified|living_street|path|footway|track|steps|pedestrian)$"](${bbox});
-  way["landuse"~"^(forest|grass|meadow)$"](${bbox});
-  way["natural"~"^(wood|water|beach|coastline)$"](${bbox});
-  way["waterway"~"^(river|stream)$"](${bbox});
+  way["highway"~"^(primary|secondary|tertiary|residential|service|unclassified|living_street|path|footway|track|steps|pedestrian)$"](${bbox});
 );
 out geom;
 `.trim();

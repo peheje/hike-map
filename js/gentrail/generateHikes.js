@@ -99,25 +99,32 @@ async function generateHikesWithWorker(
     maxLat + latPadding,
   ];
 
-  reportProgress("Fetching local map network from OpenStreetMap...", 4, "fetch");
+  reportProgress("Henter lokale stier fra OpenStreetMap…", 4, "fetch");
   const overpassStartedAt = performance.now();
   let osmResult;
   try {
-    osmResult = await fetchOsmFeatures(bbox, signal, ({ attempt, total, endpoint, responded }) => {
-      const hostname = new URL(endpoint).hostname;
+    osmResult = await fetchOsmFeatures(bbox, signal, ({ cached, attempt, total, endpoint, endpoints, responded }) => {
+      if (cached) {
+        reportProgress("Bruger lokale kortdata fra cache…", 10, "fetch");
+        return;
+      }
+      const host = endpoint ? new URL(endpoint).hostname : "";
+      const hosts = Array.isArray(endpoints)
+        ? endpoints.map((u) => new URL(u).hostname).join(" & ")
+        : host;
       reportProgress(
         responded
-          ? `Map server ${attempt}/${total} is responding — downloading local map data...`
+          ? `Henter kortdata fra ${host}…`
           : attempt === 1
-          ? `Contacting map server 1/${total} (${hostname})...`
-          : `Previous map server unavailable — trying ${attempt}/${total} (${hostname})...`,
-        3 + attempt,
+          ? `Kontakter kortservere (${hosts})…`
+          : `Prøver reserve-servere ${attempt}/${total} (${hosts})…`,
+        3 + attempt * 2,
         "fetch",
       );
     });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error(`Failed to fetch map data from OpenStreetMap Overpass API: ${error.message}`, { cause: error });
+    throw new Error(`Kunne ikke hente kortdata fra OpenStreetMap: ${error.message}`, { cause: error });
   }
   const overpassElapsedMs = Math.round(performance.now() - overpassStartedAt);
 

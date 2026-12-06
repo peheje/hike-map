@@ -8,15 +8,19 @@ import { buildFeatureQuery, buildLightweightFeatureQuery, categoriesFor } from "
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
-  "https://maps.vk.com/osm/tools/overpass/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-  "https://lz4.overpass-api.de/api/interpreter",
-  "https://z.overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://lz4.overpass-api.de/api/interpreter",
+  "https://maps.vk.com/osm/tools/overpass/api/interpreter",
 ];
-// Allow enough time for Overpass to start streaming headers on 5-15 km areas.
-const RESPONSE_TIMEOUT_MS = 22000;
-const BBOX_CACHE_MAX = 4;
+const RESPONSE_TIMEOUT_MS = 15000;
+const WAVE_SIZE = 2;
+const BBOX_CACHE_MAX = 6;
+const IDB_NAME = "vandrekort-osm-cache";
+const IDB_STORE = "regions";
+const IDB_MAX_ENTRIES = 24;
+const IDB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LAST_OK_KEY = "vk_overpass_last_ok";
 const bboxCache = [];
 
 function boundsContains(outer, inner) {
@@ -28,50 +32,189 @@ function boundsContains(outer, inner) {
   );
 }
 
+function openCacheDb() {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function loadFromPersistentCache(bounds) {
+  const db = await openCacheDb();
+  if (!db) return null;
+  try {
+    const entries = await new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+    const now = Date.now();
+    // Prefer newest non-expired region that contains requested bounds
+    const match = entries
+      .filter((e) => e && Array.isArray(e.bounds) && now - e.savedAt < IDB_TTL_MS && boundsContains(e.bounds, bounds))
+      .sort((a, b) => b.savedAt - a.savedAt)[0];
+    if (!match) return null;
+    const raw = { elements: match.elements || [] };
+    const features = raw.elements.flatMap(toOsmFeatures);
+    return { bounds: match.bounds, features, raw };
+  } catch {
+    return null;
+  } finally {
+    db.close();
+  }
+}
+
+async function saveToPersistentCache(bounds, raw) {
+  const db = await openCacheDb();
+  if (!db) return;
+  try {
+    const key = bounds.map((v) => v.toFixed(4)).join(",");
+    const entry = { key, bounds: [...bounds], savedAt: Date.now(), elements: raw.elements || [] };
+    await new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      const store = tx.objectStore(IDB_STORE);
+      store.put(entry);
+      const allReq = store.getAll();
+      allReq.onsuccess = () => {
+        const all = (allReq.result || []).sort((a, b) => b.savedAt - a.savedAt);
+        const now = Date.now();
+        for (let i = 0; i < all.length; i += 1) {
+          if (i >= IDB_MAX_ENTRIES || now - all[i].savedAt >= IDB_TTL_MS) {
+            store.delete(all[i].key);
+          }
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // Ignore storage quota or private-mode errors
+  } finally {
+    db.close();
+  }
+}
+
+function orderedEndpoints() {
+  let lastOk = null;
+  try {
+    lastOk = localStorage.getItem(LAST_OK_KEY);
+  } catch {}
+  if (!lastOk || !OVERPASS_ENDPOINTS.includes(lastOk)) return [...OVERPASS_ENDPOINTS];
+  return [lastOk, ...OVERPASS_ENDPOINTS.filter((ep) => ep !== lastOk)];
+}
+
+function rememberWorkingEndpoint(endpoint) {
+  try {
+    localStorage.setItem(LAST_OK_KEY, endpoint);
+  } catch {}
+}
+
+async function raceWave(endpoints, query, signal, waveIndex, totalWaves, onEndpointAttempt) {
+  const waveCtrl = new AbortController();
+  const abortWave = () => waveCtrl.abort(signal?.reason ?? new DOMException("Generation cancelled", "AbortError"));
+  signal?.addEventListener("abort", abortWave, { once: true });
+
+  onEndpointAttempt?.({
+    attempt: waveIndex + 1,
+    total: totalWaves,
+    endpoint: endpoints[0],
+    endpoints,
+  });
+
+  try {
+    const winner = await Promise.any(
+      endpoints.map(async (endpoint) => {
+        const raw = await fetchOsmJson(endpoint, query, waveCtrl.signal, () => {
+          onEndpointAttempt?.({
+            attempt: waveIndex + 1,
+            total: totalWaves,
+            endpoint,
+            endpoints,
+            responded: true,
+          });
+        });
+        return { endpoint, raw };
+      }),
+    );
+    waveCtrl.abort(new DOMException("Faster server responded", "AbortError"));
+    return winner;
+  } catch (err) {
+    if (signal?.aborted) throw signal.reason ?? err;
+    const errors = err instanceof AggregateError ? err.errors : [err];
+    throw errors[errors.length - 1] || err;
+  } finally {
+    signal?.removeEventListener("abort", abortWave);
+  }
+}
+
 export async function fetchOsmFeatures(bounds, signal, onEndpointAttempt) {
-  const cached = bboxCache.find((entry) => boundsContains(entry.bounds, bounds));
-  if (cached) {
-    return { features: cached.features, raw: cached.raw };
+  const memHit = bboxCache.find((entry) => boundsContains(entry.bounds, bounds));
+  if (memHit) {
+    onEndpointAttempt?.({ cached: true });
+    return { features: memHit.features, raw: memHit.raw };
+  }
+
+  const diskHit = await loadFromPersistentCache(bounds);
+  if (diskHit) {
+    bboxCache.unshift(diskHit);
+    if (bboxCache.length > BBOX_CACHE_MAX) bboxCache.pop();
+    onEndpointAttempt?.({ cached: true });
+    return { features: diskHit.features, raw: diskHit.raw };
+  }
+
+  const endpoints = orderedEndpoints();
+  const waves = [];
+  for (let i = 0; i < endpoints.length; i += WAVE_SIZE) {
+    waves.push(endpoints.slice(i, i + WAVE_SIZE));
   }
 
   const queries = [
-    { label: "full", query: buildFeatureQuery(bounds) },
-    { label: "light", query: buildLightweightFeatureQuery(bounds) },
+    { label: "fast", query: buildFeatureQuery(bounds) },
+    { label: "highways", query: buildLightweightFeatureQuery(bounds) },
   ];
   let lastError = null;
 
   for (const { query } of queries) {
-    for (let endpointIndex = 0; endpointIndex < OVERPASS_ENDPOINTS.length; endpointIndex += 1) {
-      const endpoint = OVERPASS_ENDPOINTS[endpointIndex];
+    for (let waveIndex = 0; waveIndex < waves.length; waveIndex += 1) {
       try {
         signal?.throwIfAborted();
-        onEndpointAttempt?.({
-          attempt: endpointIndex + 1,
-          total: OVERPASS_ENDPOINTS.length,
-          endpoint,
-        });
-        const raw = await fetchOsmJson(endpoint, query, signal, () => {
-          onEndpointAttempt?.({
-            attempt: endpointIndex + 1,
-            total: OVERPASS_ENDPOINTS.length,
-            endpoint,
-            responded: true,
-          });
-        });
-
+        const { endpoint, raw } = await raceWave(
+          waves[waveIndex],
+          query,
+          signal,
+          waveIndex,
+          waves.length,
+          onEndpointAttempt,
+        );
+        rememberWorkingEndpoint(endpoint);
         const features = (raw.elements ?? []).flatMap(toOsmFeatures);
-        bboxCache.unshift({ bounds: [...bounds], features, raw });
+        const entry = { bounds: [...bounds], features, raw };
+        bboxCache.unshift(entry);
         if (bboxCache.length > BBOX_CACHE_MAX) bboxCache.pop();
+        saveToPersistentCache(bounds, raw);
         return { features, raw };
       } catch (err) {
         if (signal?.aborted) throw err;
-        console.warn(`Fetch from Overpass endpoint ${endpoint} failed, trying next. Error:`, err.message || err);
+        console.warn(`Overpass wave ${waveIndex + 1} failed, trying next:`, err.message || err);
         lastError = err;
       }
     }
   }
 
-  throw new Error(`Failed to fetch map data from all public Overpass API instances. Last error: ${lastError ? lastError.message : "Unknown"}`);
+  throw new Error(`Kunne ikke hente kortdata fra Overpass-serverne. Seneste fejl: ${lastError ? lastError.message : "Ukendt"}`);
 }
 
 async function fetchOsmJson(endpoint, query, sourceSignal, onResponse) {
@@ -84,7 +227,7 @@ async function fetchOsmJson(endpoint, query, sourceSignal, onResponse) {
   let timedOut = false;
   const timeoutId = setTimeout(() => {
     timedOut = true;
-    controller.abort(new DOMException("Map server did not start responding within 22 seconds", "TimeoutError"));
+    controller.abort(new DOMException("Map server did not start responding within 15 seconds", "TimeoutError"));
   }, RESPONSE_TIMEOUT_MS);
 
   try {
@@ -97,22 +240,25 @@ async function fetchOsmJson(endpoint, query, sourceSignal, onResponse) {
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
-    onResponse?.();
-
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Overpass failed with HTTP ${response.status}: ${text.slice(0, 160)}`);
+    }
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
       const text = await response.text();
-      throw new Error(`Overpass failed with HTTP ${response.status}: ${text.slice(0, 200)}`);
+      throw new Error(`Overpass returned non-JSON (HTTP ${response.status}): ${text.slice(0, 160)}`);
     }
+    onResponse?.();
 
     const raw = await response.json();
-    if (!response.ok) {
-      throw new Error(raw.remark ?? `Overpass failed with HTTP ${response.status}`);
+    if (raw.remark && (!raw.elements || !raw.elements.length)) {
+      throw new Error(raw.remark);
     }
     return raw;
   } catch (error) {
     if (timedOut) {
-      throw new DOMException("Map server did not start responding within 22 seconds", "TimeoutError");
+      throw new DOMException("Map server did not start responding within 15 seconds", "TimeoutError");
     }
     throw error;
   } finally {
