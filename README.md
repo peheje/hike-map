@@ -26,7 +26,7 @@ refuses every other account at the login step. A visitor without login sees an e
    - **Data access**: add the scopes `.../auth/drive.readonly` and `.../auth/drive`
      (the last one is only requested when you press "Gem i Drive").
 4. **Clients → Create client → Web application**. Under **Authorized JavaScript origins** add:
-   - `http://localhost:8765` (local testing)
+   - `http://localhost:8765` and `http://127.0.0.1:8765` (local testing)
    - the GitHub Pages origin, e.g. `https://peheje.github.io`
 5. Copy the client ID into `config.js`.
 
@@ -34,7 +34,7 @@ refuses every other account at the login step. A visitor without login sees an e
 
     python -m http.server 8765 --bind 127.0.0.1
 
-Open http://localhost:8765 (use `localhost`, not `127.0.0.1`, so it matches the origin above).
+Open `http://localhost:8765` or `http://127.0.0.1:8765` — one of those exact origins must be used locally so Google OAuth accepts the whitelisted origin.
 
 ## Other tools
 
