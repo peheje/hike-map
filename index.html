@@ -898,7 +898,7 @@ async function cutTimelineRange(){
       routeSegment: async (waypoints, avoidPts, onDebug) => {
         const orsKey = await ensureOrsKey();
         if (!orsKey) throw new Error('Log ind med Google for at sy stykker sammen via OpenRouteService.');
-        GEN.orsPromise ??= import('./js/ors.js?v=11');
+        GEN.orsPromise ??= import('./js/ors.js?v=13');
         const { routeOrsSegment } = await GEN.orsPromise;
         return routeOrsSegment(orsKey, waypoints, undefined, avoidPts, onDebug);
       },
@@ -979,7 +979,7 @@ $('tlFindP').addEventListener('click', async () => {
   try {
     const orsKey = await ensureOrsKey();
     if (!orsKey) throw new Error('Log ind med Google for at bruge P-start.');
-    GEN.orsPromise ??= import('./js/ors.js?v=11');
+    GEN.orsPromise ??= import('./js/ors.js?v=13');
     const { findNearestParkingStart } = await GEN.orsPromise;
     const hit = await findNearestParkingStart(c.pts, orsKey);
     if (!hit){
@@ -1270,7 +1270,7 @@ async function runGenerator(){
     let built = [];
 
     if (orsKey){
-      GEN.orsPromise ??= import('./js/ors.js?v=11');
+      GEN.orsPromise ??= import('./js/ors.js?v=13');
       const { generateOrsHikes, generateAreaOrsHikes } = await GEN.orsPromise;
       const b = map.getBounds();
       const result = areaMode

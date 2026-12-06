@@ -378,26 +378,31 @@ function boundsContains(outer, inner) {
   );
 }
 
-async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIMEOUT_MS, bypassCache = false) {
-  if (!bypassCache) {
-    const hit = trailheadCache.find((c) => boundsContains(c.bounds, bounds));
-    if (hit) {
-      return hit.items.filter(
-        (p) =>
-          p.lat >= bounds.south &&
-          p.lat <= bounds.north &&
-          p.lng >= bounds.west &&
-          p.lng <= bounds.east,
-      );
-    }
+function parsePoiFeatures(raw) {
+  const items = [];
+  for (const f of raw?.features || []) {
+    const coords = f?.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) continue;
+    const [lng, lat] = coords;
+    const cats = f?.properties?.category_ids || {};
+    const tags = f?.properties?.osm_tags || {};
+    const isStation = Boolean(cats["597"] || cats["604"] || cats["610"]);
+    const kind = isStation ? "station" : "parking";
+    const name = (tags.name || "").trim();
+    const label = isStation
+      ? (name ? (/\bst\.?$|station$/i.test(name) ? name : `${name} St.`) : "Station")
+      : (name ? `P · ${name}` : "P-plads");
+    items.push({ lat, lng, kind, label });
   }
-  if (!apiKey) return [];
+  return items;
+}
 
+async function queryOpenPoi(geometry, apiKey, signal, timeoutMs = TRAILHEAD_TIMEOUT_MS, limit = 250) {
+  if (!apiKey) return [];
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort(signal?.reason ?? new DOMException("Annulleret", "AbortError"));
   signal?.addEventListener("abort", onAbort, { once: true });
   const timer = setTimeout(() => ctrl.abort(new DOMException("POI timeout", "TimeoutError")), timeoutMs);
-
   try {
     const res = await fetch(POIS_URL, {
       method: "POST",
@@ -408,41 +413,15 @@ async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIM
       },
       body: JSON.stringify({
         request: "pois",
-        geometry: {
-          bbox: [
-            [+bounds.west.toFixed(5), +bounds.south.toFixed(5)],
-            [+bounds.east.toFixed(5), +bounds.north.toFixed(5)],
-          ],
-        },
+        geometry,
         filters: { category_ids: TRAILHEAD_CATEGORY_IDS },
-        limit: 500,
+        limit,
       }),
       signal: ctrl.signal,
     });
     if (!res.ok) return [];
     const raw = await res.json();
-
-    const items = [];
-    for (const f of raw?.features || []) {
-      const coords = f?.geometry?.coordinates;
-      if (!Array.isArray(coords) || coords.length < 2) continue;
-      const [lng, lat] = coords;
-      const cats = f?.properties?.category_ids || {};
-      const tags = f?.properties?.osm_tags || {};
-      const isStation = Boolean(cats["597"] || cats["604"] || cats["610"]);
-      const kind = isStation ? "station" : "parking";
-      const name = (tags.name || "").trim();
-      const label = isStation
-        ? (name ? (/\bst\.?$|station$/i.test(name) ? name : `${name} St.`) : "Station")
-        : (name ? `P · ${name}` : "P-plads");
-      items.push({ lat, lng, kind, label });
-    }
-
-    if (items.length < 500) {
-      trailheadCache.unshift({ bounds: { ...bounds }, items });
-      if (trailheadCache.length > 10) trailheadCache.pop();
-    }
-    return items;
+    return parsePoiFeatures(raw);
   } catch (err) {
     if (signal?.aborted) throw signal.reason ?? err;
     return [];
@@ -450,6 +429,58 @@ async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIM
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
   }
+}
+
+async function fetchTrailheads(bounds, signal, apiKey, timeoutMs = TRAILHEAD_TIMEOUT_MS, bypassCache = false) {
+  // OpenPoiService rejects polygons > ~25-50 km² (code 4008); cap query bbox to <= 20 km² around center
+  const midLat = (bounds.south + bounds.north) * 0.5;
+  const hKm = (bounds.north - bounds.south) * 111.32;
+  const wKm = (bounds.east - bounds.west) * 111.32 * Math.max(Math.cos(midLat * RAD), 0.2);
+  const areaKm2 = hKm * wKm;
+  let qBounds = bounds;
+  if (areaKm2 > 20) {
+    const scale = Math.sqrt(20 / areaKm2);
+    const halfLat = (bounds.north - bounds.south) * 0.5 * scale;
+    const halfLng = (bounds.east - bounds.west) * 0.5 * scale;
+    const midLng = (bounds.west + bounds.east) * 0.5;
+    qBounds = {
+      south: midLat - halfLat,
+      north: midLat + halfLat,
+      west: midLng - halfLng,
+      east: midLng + halfLng,
+    };
+  }
+
+  if (!bypassCache) {
+    const hit = trailheadCache.find((c) => boundsContains(c.bounds, qBounds));
+    if (hit) {
+      return hit.items.filter(
+        (p) =>
+          p.lat >= qBounds.south &&
+          p.lat <= qBounds.north &&
+          p.lng >= qBounds.west &&
+          p.lng <= qBounds.east,
+      );
+    }
+  }
+
+  const items = await queryOpenPoi(
+    {
+      bbox: [
+        [+qBounds.west.toFixed(5), +qBounds.south.toFixed(5)],
+        [+qBounds.east.toFixed(5), +qBounds.north.toFixed(5)],
+      ],
+    },
+    apiKey,
+    signal,
+    timeoutMs,
+    250,
+  );
+  if (items.length && items.length < 250) {
+    trailheadCache.unshift({ bounds: { ...qBounds }, items });
+    if (trailheadCache.length > 10) trailheadCache.pop();
+  }
+  return items;
 }
 
 function snapLoopStartToTrailhead(pts, trailheads, maxDistM = 80, preferParking = false) {
@@ -484,22 +515,21 @@ function snapLoopStartToTrailhead(pts, trailheads, maxDistM = 80, preferParking 
 
 export async function findNearestParkingStart(pts, apiKey, signal) {
   if (!Array.isArray(pts) || pts.length < 4) return null;
-  let south = 90, north = -90, west = 180, east = -180;
-  for (const p of pts) {
-    south = Math.min(south, p[0]);
-    north = Math.max(north, p[0]);
-    west = Math.min(west, p[1]);
-    east = Math.max(east, p[1]);
+  // Query along the route LineString with a 250 m buffer (stays tiny in area even for 20-40 km hikes!)
+  const step = Math.max(1, Math.floor(pts.length / 45));
+  const line = [];
+  for (let i = 0; i < pts.length; i += step) line.push([pts[i][1], pts[i][0]]);
+  const last = pts[pts.length - 1];
+  if (line[line.length - 1][0] !== last[1] || line[line.length - 1][1] !== last[0]) {
+    line.push([last[1], last[0]]);
   }
-  const padLat = 300 / 111320;
-  const padLng = 300 / (111320 * Math.max(Math.cos(((south + north) * 0.5) * RAD), 0.2));
-  const bounds = {
-    south: south - padLat,
-    north: north + padLat,
-    west: west - padLng,
-    east: east + padLng,
-  };
-  const trailheads = await fetchTrailheads(bounds, signal, apiKey, 6500, true);
+  const trailheads = await queryOpenPoi(
+    { geojson: { type: "LineString", coordinates: line }, buffer: 250 },
+    apiKey,
+    signal,
+    6500,
+    200,
+  );
   if (!trailheads.length) return null;
   return snapLoopStartToTrailhead(pts, trailheads, 250, true);
 }
@@ -673,11 +703,30 @@ export async function generateAreaOrsHikes(
     }
   }
 
-  onProgress?.("Sammenligner med dine tidligere ture…", { percent: 95 });
+  const topRoutes = unique.slice(0, desired);
+
+  // Best-effort parallel snap of each finished route to the closest parking/station along its own tight bbox
+  onProgress?.("Tjekker nærmeste P-pladser langs ruterne…", { percent: 91 });
+  await Promise.allSettled(
+    topRoutes.map(async (r) => {
+      try {
+        const hit = await findNearestParkingStart(r.pts, apiKey, signal);
+        if (hit) {
+          r.pts = hit.pts;
+          r.startLabel = hit.startLabel;
+          r.startKind = hit.startKind;
+        }
+      } catch {
+        // Best-effort only: keep original route if POI lookup fails
+      }
+    }),
+  );
+
+  onProgress?.("Sammenligner med dine tidligere ture…", { percent: 96 });
 
   return {
     engine: "ors-area",
-    routes: unique.slice(0, desired).map((r, idx) => ({
+    routes: topRoutes.map((r, idx) => ({
       ...r,
       color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
     })),
