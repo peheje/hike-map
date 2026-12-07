@@ -81,26 +81,34 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .olist button{border:0;padding:5px 0;width:100%;justify-content:space-between;font-weight:500;border-radius:0;border-bottom:1px dotted var(--rule);text-align:left}
 .olist .rmeta{font-size:12px;color:var(--muted);white-space:nowrap;margin-left:8px}
 .olist .rnew{color:var(--new);font-weight:600}
-.gen-box{display:grid;gap:9px;margin-top:4px}
-.gen-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.gen-focus{display:flex;gap:5px;flex-wrap:wrap}
-.gen-focus .chip{padding:4px 9px;font-size:12px}
-.gen-focus .chip[aria-checked="false"]{background:transparent;color:var(--muted)}
-.gen-focus .chip[aria-checked="true"]{border-color:var(--sel);background:var(--chip);color:var(--ink)}
-.gen-dist{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--rule);border-radius:6px;padding:4px 8px;background:var(--land);font-size:13px}
-.gen-dist input{width:54px;border:0;background:transparent;color:var(--ink);font:600 14px/1 var(--body);text-align:right;outline:none}
+.gen-box{display:grid;gap:10px;margin-top:2px}
+.gen-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.gen-pick{height:36px;justify-content:center;border:1px solid var(--rule);border-radius:6px;background:var(--land);color:var(--ink);font:500 13px/1 var(--body);padding:0 12px}
+.gen-pick:hover{border-color:var(--muted)}
+.gen-pick[aria-pressed="true"]{border-color:var(--sel);background:var(--chip);color:var(--ink);font-weight:600}
+.gen-dist{height:36px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--rule);border-radius:6px;padding:0 10px;background:var(--land);font-size:13px;box-sizing:border-box}
+.gen-dist input{width:46px;border:0;background:transparent;color:var(--ink);font:600 14px/1 var(--body);text-align:right;outline:none}
 .gen-dist span{color:var(--muted);font-size:12px}
-.gen-check{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;user-select:none}
+.gen-focus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;border:1px solid var(--rule);border-radius:7px;background:var(--land)}
+.gen-focus button{border:0;border-radius:5px;padding:7px 6px;font:500 12px/1 var(--body);justify-content:center;color:var(--muted);background:transparent;white-space:nowrap}
+.gen-focus button:hover{color:var(--ink)}
+.gen-focus button[aria-checked="true"]{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.gen-meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px}
+.gen-check{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none}
 .gen-check input{accent-color:var(--sel);margin:0}
+.gen-clear-link{border:0;padding:2px 4px;background:transparent;color:var(--muted);font:500 12px/1 var(--body);text-decoration:underline;text-underline-offset:2px}
+.gen-clear-link:hover{color:var(--new)}
+.gen-clear-link[hidden]{display:none}
 .gen-pins{display:flex;flex-wrap:wrap;gap:5px}
+.gen-pins:empty{display:none}
 .gen-pin{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 5px;border-radius:999px;background:var(--chip);border:1px solid var(--rule);font-size:12px;color:var(--ink)}
 .gen-pin b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--sel);color:#fff;font:700 11px/1 var(--display)}
 .gen-pin.via b{background:var(--ink);color:var(--paper)}
 .gen-pin button{border:0;padding:1px 4px;margin-left:2px;border-radius:999px;background:transparent;color:var(--muted);font:700 14px/1 var(--body);line-height:1}
 .gen-pin button:hover{color:#fff;background:var(--new)}
-.gen-hint{font-size:12px;color:var(--muted);margin:0}
-.gen-actions{display:flex;gap:6px;flex-wrap:wrap}
-.gen-actions button{font-size:13px;padding:8px 11px}
+.gen-hint{font-size:12px;line-height:1.35;color:var(--muted);margin:0}
+.gen-hint[hidden]{display:none}
+.gen-run{width:100%;height:38px;justify-content:center;font-size:14px;padding:0 14px}
 #genStatus{display:flex;flex-direction:column;gap:4px}
 #genStatus:empty{display:none}
 .gen-status-row{display:flex;align-items:center;gap:7px}
@@ -112,14 +120,13 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--sel)}
 .tab-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--sel);color:#fff;font:700 11px/1 var(--display)}
 #paneBuild{padding-top:14px}
-.gen-results{display:grid;gap:10px;margin-top:4px}
-.gen-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.gen-tab{display:grid;gap:3px;padding:8px 9px;border:1px solid var(--rule);border-radius:7px;background:var(--land);text-align:left;justify-items:start;font:500 13px/1.2 var(--body);color:var(--ink);transition:border-color .15s,background .15s}
+.gen-results{display:grid;gap:10px;margin-top:2px}
+.gen-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:5px}
+.gen-tab{display:grid;gap:2px;padding:7px 4px;border:1px solid var(--rule);border-radius:6px;background:var(--land);text-align:center;justify-items:center;font:500 12px/1.15 var(--body);color:var(--ink);transition:border-color .15s,background .15s}
 .gen-tab:hover{border-color:var(--muted)}
 .gen-tab.active{border-color:var(--sel);background:var(--chip);box-shadow:inset 0 0 0 1px var(--sel)}
-.gen-tab .gt-top{display:flex;align-items:center;gap:6px;font-weight:600;width:100%}
-.gen-tab .gt-meta{font-size:12px;color:var(--muted)}
-.gen-tab .rnew{color:var(--new);font-weight:600}
+.gen-tab .gt-top{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px}
+.gen-tab .gt-meta{font-size:11px;color:var(--muted);white-space:nowrap}
 #genDetail .card{margin-top:0}
 .gen-sw{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
 #map.picking{cursor:crosshair}
@@ -284,29 +291,27 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
       <div id="paneBuild" role="tabpanel" aria-labelledby="tabBuild" hidden>
         <div class="gen-box">
           <div class="gen-row">
-            <button class="chip" id="genPick" type="button" aria-pressed="false" title="Klik på kortet for at sætte startpunkt og evt. via-punkter">Vælg på kort</button>
+            <button class="gen-pick" id="genPick" type="button" aria-pressed="false" title="Klik på kortet for at sætte startpunkt og evt. via-punkter">Vælg på kort</button>
             <label class="gen-dist" title="Ønsket længde på rundturen">
               <input type="number" id="genKm" min="1" max="40" step="0.5" value="8">
               <span>km</span>
             </label>
+          </div>
+          <div class="gen-focus" id="genFocus" role="radiogroup" aria-label="Fokus for turen">
+            <button type="button" role="radio" data-focus="balanced" aria-checked="true">Balanceret</button>
+            <button type="button" role="radio" data-focus="forest" aria-checked="false">Skov & ro</button>
+            <button type="button" role="radio" data-focus="water" aria-checked="false">Søer & kyst</button>
+          </div>
+          <div class="gen-meta-row">
             <label class="gen-check" title="Styr uden om stier du allerede har gået">
               <input type="checkbox" id="genPreferNew" checked>
               <span>Nyt terræn</span>
             </label>
-          </div>
-          <div class="gen-focus" id="genFocus" role="radiogroup" aria-label="Fokus for turen">
-            <button class="chip" type="button" role="radio" data-focus="balanced" aria-checked="true">Balanceret</button>
-            <button class="chip" type="button" role="radio" data-focus="forest" aria-checked="false">Skov & ro</button>
-            <button class="chip" type="button" role="radio" data-focus="water" aria-checked="false">Søer & kyst</button>
-            <button class="chip" type="button" role="radio" data-focus="hills" aria-checked="false">Bakker</button>
-            <button class="chip" type="button" role="radio" data-focus="flat" aria-checked="false">Flad</button>
+            <button class="gen-clear-link" id="genClear" type="button" hidden>Ryd</button>
           </div>
           <div class="gen-pins" id="genPins"></div>
-          <p class="gen-hint" id="genHint">Tryk “Vælg på kort” og klik et startpunkt. Klik flere steder for punkter ruten skal igennem.</p>
-          <div class="gen-actions">
-            <button class="primary" id="genRun" type="button" disabled>Generér ruter</button>
-            <button id="genClear" type="button" hidden>Ryd punkter</button>
-          </div>
+          <p class="gen-hint" id="genHint">Sæt et startpunkt på kortet — eller generér direkte i området.</p>
+          <button class="primary gen-run" id="genRun" type="button" disabled>Generér ruter</button>
           <div class="status" id="genStatus" role="status" aria-live="polite"></div>
           <div class="gen-results" id="genResults" hidden>
             <div class="gen-tabs" id="genList" role="tablist" aria-label="Ruteforslag"></div>
@@ -1255,7 +1260,7 @@ function preferencesForFocus(focus){
 }
 const GEN = { picking: false, start: null, vias: [], focus: 'balanced', ctrl: null, running: false, modPromise: null, orsPromise: null, cutPromise: null };
 function setGenFocus(f){
-  const valid = ['balanced', 'forest', 'water', 'hills', 'flat'];
+  const valid = ['balanced', 'forest', 'water'];
   GEN.focus = valid.includes(f) ? f : 'balanced';
   $('genFocus').querySelectorAll('button[data-focus]').forEach(b => {
     b.setAttribute('aria-checked', String(b.dataset.focus === GEN.focus));
@@ -1328,16 +1333,20 @@ function renderGenControls(){
 
   const areaReady = map.getZoom() >= 10;
   const hint = $('genHint');
-  if (GEN.picking && !GEN.start) hint.textContent = 'Klik på kortet for at sætte startpunktet.';
-  else if (GEN.picking) hint.textContent = 'Klik flere steder på kortet for punkter ruten skal igennem (eller træk i nålene).';
-  else if (!GEN.start && areaReady) hint.textContent = 'Tryk “Find ruter i dette område” for at udforske det synlige kort (prioriterer stationer & P-pladser) — eller sæt egne punkter.';
-  else if (!GEN.start) hint.textContent = 'Zoom tættere ind for at finde ruter i området — eller tryk “Vælg på kort” for at sætte et startpunkt.';
-  else hint.textContent = GEN.vias.length
-    ? `Rundtur fra start gennem ${GEN.vias.length} ${GEN.vias.length === 1 ? 'punkt' : 'punkter'}. Træk i nålene for at justere.`
-    : 'Rundtur fra startpunktet. Tryk “Vælg på kort” hvis ruten også skal forbi bestemte steder.';
+  const hideHint = !GEN.picking && S.genRoutes.length > 0;
+  hint.hidden = hideHint;
+  if (!hideHint){
+    if (GEN.picking && !GEN.start) hint.textContent = 'Klik på kortet for at sætte startpunktet.';
+    else if (GEN.picking) hint.textContent = 'Klik på kortet for via-punkter, eller træk i nålene.';
+    else if (!GEN.start && areaReady) hint.textContent = 'Klar til at finde ruter i det synlige område — eller sæt et startpunkt.';
+    else if (!GEN.start) hint.textContent = 'Zoom ind på et område, eller vælg et startpunkt på kortet.';
+    else hint.textContent = GEN.vias.length
+      ? `Rundtur gennem ${GEN.vias.length} via-${GEN.vias.length === 1 ? 'punkt' : 'punkter'}. Træk i nålene for at justere.`
+      : 'Rundtur fra startpunktet. Træk i nålen eller tilføj via-punkter.';
+  }
 
   $('genRun').disabled = !GEN.running && !GEN.start && !areaReady;
-  $('genRun').textContent = GEN.running ? 'Annullér' : (GEN.start ? 'Generér ruter' : 'Find ruter i dette område');
+  $('genRun').textContent = GEN.running ? 'Annullér' : (GEN.start ? 'Generér ruter' : 'Find ruter i området');
   $('genClear').hidden = !GEN.start && !GEN.vias.length && !S.genRoutes.length;
 }
 function drawRoutes(){
@@ -1363,7 +1372,7 @@ function renderRoutes(){
   el.innerHTML = S.genRoutes.map((r, i) => {
     const pctNew = r.totalKm ? Math.round(100 * (r.totalKm - r.knownKm) / r.totalKm) : 0;
     const active = S.cand && S.cand.genId === r.genId;
-    return `<button class="gen-tab${active ? ' active' : ''}" type="button" role="tab" aria-selected="${active}" data-ri="${i}"><span class="gt-top"><i class="gen-sw" style="background:${r.color}"></i>${esc(r.name)}</span><span class="gt-meta">${nf1.format(r.totalKm)} km · <span class="rnew">${pctNew}% nyt</span></span></button>`;
+    return `<button class="gen-tab${active ? ' active' : ''}" type="button" role="tab" aria-selected="${active}" data-ri="${i}" title="${esc(r.name)} · ${nf1.format(r.totalKm)} km · ${pctNew}% nyt"><span class="gt-top"><i class="gen-sw" style="background:${r.color}"></i>${i + 1}</span><span class="gt-meta">${nf1.format(r.totalKm)} km</span></button>`;
   }).join('');
 }
 function visitedCellsNear(start, vias, targetKm){
