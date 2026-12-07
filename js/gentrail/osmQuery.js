@@ -2,10 +2,10 @@ export function buildFeatureQuery(bounds) {
   const [west, south, east, north] = bounds;
   const bbox = `${south},${west},${north},${east}`;
   return `
-[out:json][timeout:15];
+[out:json][timeout:25];
 (
   way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|service|unclassified|living_street|path|footway|track|steps|pedestrian)$"](${bbox});
-  way["landuse"~"^(forest|grass|meadow)$"](${bbox});
+  way["landuse"~"^(forest|grass|meadow|residential|commercial|retail|industrial)$"](${bbox});
   way["natural"~"^(wood|water|beach|coastline)$"](${bbox});
   way["leisure"~"^(nature_reserve|park|recreation_ground)$"](${bbox});
   way["waterway"~"^(river|stream)$"](${bbox});

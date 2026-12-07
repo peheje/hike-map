@@ -6,6 +6,7 @@ import {
 import { buildFeatureQuery, buildLightweightFeatureQuery, categoriesFor } from "./osmQuery.js";
 
 const OVERPASS_ENDPOINTS = [
+  "https://overpass.openstreetmap.fr/api/interpreter",
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
@@ -13,7 +14,7 @@ const OVERPASS_ENDPOINTS = [
   "https://lz4.overpass-api.de/api/interpreter",
   "https://maps.vk.com/osm/tools/overpass/api/interpreter",
 ];
-const RESPONSE_TIMEOUT_MS = 15000;
+const RESPONSE_TIMEOUT_MS = typeof window === "undefined" ? 45000 : 15000;
 const WAVE_SIZE = 2;
 const BBOX_CACHE_MAX = 6;
 const IDB_NAME = "vandrekort-osm-cache";
@@ -22,6 +23,15 @@ const IDB_MAX_ENTRIES = 24;
 const IDB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LAST_OK_KEY = "vk_overpass_last_ok";
 const bboxCache = [];
+let persistentCacheAdapter = null;
+
+export function setPersistentCacheAdapter(adapter) {
+  persistentCacheAdapter = adapter || null;
+}
+
+export function clearMemoryBboxCache() {
+  bboxCache.length = 0;
+}
 
 function boundsContains(outer, inner) {
   return (
@@ -52,6 +62,18 @@ function openCacheDb() {
 }
 
 async function loadFromPersistentCache(bounds) {
+  if (persistentCacheAdapter?.load) {
+    try {
+      const match = await persistentCacheAdapter.load(bounds);
+      if (match?.raw) {
+        const features = (match.raw.elements ?? []).flatMap(toOsmFeatures);
+        return { bounds: match.bounds || [...bounds], features, raw: match.raw };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
   const db = await openCacheDb();
   if (!db) return null;
   try {
@@ -78,6 +100,14 @@ async function loadFromPersistentCache(bounds) {
 }
 
 async function saveToPersistentCache(bounds, raw) {
+  if (persistentCacheAdapter?.save) {
+    try {
+      await persistentCacheAdapter.save(bounds, raw);
+    } catch {
+      // Ignore adapter errors
+    }
+    return;
+  }
   const db = await openCacheDb();
   if (!db) return;
   try {
@@ -231,11 +261,15 @@ async function fetchOsmJson(endpoint, query, sourceSignal, onResponse) {
   }, RESPONSE_TIMEOUT_MS);
 
   try {
+    const headers = {
+      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+    };
+    if (typeof window === "undefined") {
+      headers["User-Agent"] = "hike-map-benchmark/1.0 (https://github.com/hike-map)";
+    }
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-      },
+      headers,
       body: `data=${encodeURIComponent(query)}`,
       signal: controller.signal,
     });

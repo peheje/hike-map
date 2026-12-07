@@ -4,3 +4,7 @@ gpx/
 __pycache__/
 .heigit
 heigit-api-key
+node_modules/
+.cache/
+tools/golden.local.json
+tools/holdout.local.json

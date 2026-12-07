@@ -3,7 +3,7 @@ export const ROUTE_DIVERSITY_MINIMUM_DIFFERENT_FRACTION = 0.5;
 export const SCORING_WEIGHTS = {
   // Positive components (base weight + preference multiplier if applicable)
   positive: {
-    distanceMatchScore: 14,
+    distanceMatchScore: 18,
     loopQualityScore: 29,
     forestBase: 4,
     forestMultiplier: 1.4,
@@ -18,7 +18,7 @@ export const SCORING_WEIGHTS = {
   negative: {
     roadMultiplier: 0.95,
     motorwayMultiplier: 1.35,
-    minorRoadMultiplier: 0.35,
+    minorRoadMultiplier: 1.8,
     repetitionMultiplier: 2.2,
     urbanMultiplier: 2, // multiplied by preference.forest
   },

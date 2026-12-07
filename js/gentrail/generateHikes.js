@@ -2,7 +2,7 @@ import {
   maximumRepeatedRatio,
   usesStrictRepetitionFiltering,
 } from "./repetitionPolicy.js";
-import { destinationPoint, lineFromLatLng } from "./geo.js";
+import { destinationPoint, lineFromLatLng, repetitionMetrics } from "./geo.js";
 import { fetchOsmFeatures } from "./overpass.js";
 import { AnalysisWorkerClient } from "./AnalysisWorkerClient.js";
 import { addWalkableWayToGraph } from "./routingGraph.js";
@@ -13,6 +13,14 @@ import { addBeachWalkingToGraph } from "./beachRouting.js";
 import { removeImmediateBacktracks } from "./pathCleanup.js";
 import { findNearestRoutingNode } from "./routingSnap.js";
 import { yieldToBrowser } from "./cooperativeYield.js";
+import { buildSceneryGrid, enrichGraphWithScenery } from "./sceneryGrid.js";
+import {
+  buildScenicLoopPlans,
+  computeNodeSceneryScores,
+  findBestScenicNodeNear,
+} from "./scenicAnchors.js";
+import { DefaultRouteScorer } from "./scoring/scoreRoute.js";
+import { routesAreTooSimilar } from "./routeDiversity.js";
 
 const ROUTE_COLORS = ["#ef6c3e", "#35a878", "#4c7fe8", "#b66de0", "#e5aa2f"];
 
@@ -164,6 +172,9 @@ async function generateHikesWithWorker(
     throw new Error("No streets or trails found in this area. Please select another trailhead.");
   }
 
+  const sceneryGrid = buildSceneryGrid(osmFeatures, start.lat);
+  enrichGraphWithScenery(adjacency, nodeCoords, sceneryGrid);
+
   const prunedAdjacency = pruneDeadEnds(adjacency);
   const prunedNodeCoords = new Map();
   for (const nodeId of prunedAdjacency.keys()) {
@@ -198,6 +209,12 @@ async function generateHikesWithWorker(
 
   const finalSnapGraph = reachableNodeCoords.size > 0 ? reachableNodeCoords : snapGraph;
   const finalSnapAdjacency = reachableAdjacency.size > 0 ? reachableAdjacency : snapAdjacency;
+  const nodeSceneryScores = computeNodeSceneryScores(
+    finalSnapGraph,
+    finalSnapAdjacency,
+    sceneryGrid,
+    settings.preferences,
+  );
   const graphBuildElapsedMs = Math.round(performance.now() - graphBuildStartedAt);
 
   const candidateRoutes = [];
@@ -258,49 +275,69 @@ async function generateHikesWithWorker(
       }
     }
   } else {
-    // Define 8 directions around the compass
+    // Hybrid scenic seeding:
+    // 1. 8 compass directions × 2 calibrated radii, each checkpoint snapped to the highest-scenery node nearby
+    // 2. Top 6 feature-aware 3-anchor / 2-anchor scenic arcs from buildScenicLoopPlans
+    const scenicPlans = [];
+    const baseR = targetMeters / 4.1;
     const directions = [0, 45, 90, 135, 180, 225, 270, 315];
-
-    // Radius for check points (triangle loop: Start -> C1 -> C2 -> Start)
-    // We divide by 3.8 instead of 3.0 to account for network tortuosity (winding path factor ~1.26)
-    const baseR = targetMeters / 3.8;
-
-    const totalInitial = directions.length * 3;
-    let count = 0;
+    const snapRadius = Math.max(250, Math.min(750, baseR * 0.32));
 
     for (const dir of directions) {
-      // Generate 3 loops in each direction with a wider range of sizes (0.7 to 1.4 target size)
-      const iterations = [
-        { rMult: 0.7, spread: 45 },
-        { rMult: 1.0, spread: 30 },
-        { rMult: 1.4, spread: 20 }
-      ];
-
-      for (let iter = 0; iter < iterations.length; iter++) {
-        signal?.throwIfAborted();
-        count++;
-        reportProgress(
-          `Routing initial candidate ${count}/${totalInitial}... (${elapsed()}s)`,
-          27 + ((count - 1) / totalInitial) * 28,
-          "routing",
-        );
-        await yieldToBrowser(signal);
-
-        const { rMult, spread } = iterations[iter];
+      for (const { rMult, spread } of [
+        { rMult: 0.82, spread: 38 },
+        { rMult: 1.12, spread: 26 },
+      ]) {
         const R = baseR * rMult;
+        const rawC1 = destinationPoint(start, R, dir - spread);
+        const rawC2 = destinationPoint(start, R, dir + spread);
+        const n1 = findBestScenicNodeNear(rawC1, snapRadius, finalSnapGraph, nodeSceneryScores, startNodeId);
+        const n2 = findBestScenicNodeNear(rawC2, snapRadius, finalSnapGraph, nodeSceneryScores, startNodeId);
+        const c1 = (n1 !== null ? finalSnapGraph.get(n1) : null) || rawC1;
+        const c2 = (n2 !== null ? finalSnapGraph.get(n2) : null) || rawC2;
+        scenicPlans.push({
+          waypoints: [c1, c2],
+          tag: `compass-${dir}-${rMult}`,
+        });
+      }
+    }
 
-        const c1 = destinationPoint(start, R, dir - spread);
-        const c2 = destinationPoint(start, R, dir + spread);
+    const extraArcs = buildScenicLoopPlans(
+      start,
+      targetMeters,
+      finalSnapGraph,
+      nodeSceneryScores,
+      8,
+    );
+    scenicPlans.push(...extraArcs);
 
-        const route = routeLoop(startNodeId, c1, c2, finalSnapGraph, finalSnapAdjacency, nodeCoords, adjacency, settings.preferences, visitedCells);
-        if (route) {
-          candidateRoutes.push({
-            ...route,
-            candidateId: `candidate-${dir}-${iter}-${Date.now()}`,
-            c1,
-            c2
-          });
-        }
+    const totalInitial = scenicPlans.length;
+    for (let idx = 0; idx < totalInitial; idx++) {
+      signal?.throwIfAborted();
+      reportProgress(
+        `Routing scenic candidate ${idx + 1}/${totalInitial}... (${elapsed()}s)`,
+        27 + (idx / Math.max(totalInitial, 1)) * 28,
+        "routing",
+      );
+      await yieldToBrowser(signal);
+
+      const plan = scenicPlans[idx];
+      const route = routeThroughWaypoints(
+        startNodeId,
+        plan.waypoints,
+        finalSnapGraph,
+        finalSnapAdjacency,
+        nodeCoords,
+        adjacency,
+        settings.preferences,
+        visitedCells,
+      );
+      if (route) {
+        candidateRoutes.push({
+          ...route,
+          candidateId: `scenic-${idx}-${plan.tag}-${Date.now()}`,
+          waypoints: plan.waypoints,
+        });
       }
     }
   }
@@ -394,105 +431,172 @@ async function generateHikesWithWorker(
       }
     }
   } else {
-  for (let i = 0; i < topSeeds.length; i++) {
-    const seed = topSeeds[i].route;
-    if (!seed.c1 || !seed.c2) continue;
+    // Multi-generation distance-steered + scenery-guided optimization
+    const inlineScorer = new DefaultRouteScorer();
+    const scoreInline = async (route) => {
+      const rep = repetitionMetrics(route.geometry);
+      const sc = await inlineScorer.score(route, {
+        targetDistanceMeters: targetMeters,
+        preferences: settings.preferences,
+        osmFeatures,
+        featureDataAvailable: true,
+        repetitionMetrics: rep,
+        sceneryGrid,
+      });
+      return { route, score: sc, rep };
+    };
 
-    // Mutation: generate 2 mutated variations for each seed
-    for (let m = 0; m < 2; m++) {
-      signal?.throwIfAborted();
-      evCount++;
-      reportProgress(
-        `Evolving candidate ${evCount}/${totalEvolved}... (${elapsed()}s)`,
-        70 + ((evCount - 1) / Math.max(totalEvolved, 1)) * 12,
-        "evolution",
-      );
-      await yieldToBrowser(signal);
-
-      const mutC1 = mutatePoint(seed.c1, 250);
-      const mutC2 = mutatePoint(seed.c2, 250);
-      const route = routeLoop(startNodeId, mutC1, mutC2, finalSnapGraph, finalSnapAdjacency, nodeCoords, adjacency, settings.preferences, visitedCells);
-      if (route) {
-        evolvedCandidates.push({
-          ...route,
-          candidateId: `evolved-mut-${i}-${m}-${Date.now()}`,
-          c1: mutC1,
-          c2: mutC2
-        });
+    const pickDiverseElites = (scoredPool, limit) => {
+      const ordered = [...scoredPool].sort((a, b) => b.score.total - a.score.total);
+      const elites = [];
+      for (const item of ordered) {
+        if (elites.length >= limit) break;
+        const tooClose = elites.some((e) => routesAreTooSimilar(e.route, item.route));
+        if (!tooClose) elites.push(item);
       }
-    }
+      if (elites.length < limit) {
+        for (const item of ordered) {
+          if (elites.length >= limit) break;
+          if (!elites.includes(item)) elites.push(item);
+        }
+      }
+      return elites;
+    };
 
-    // Crossover: pair with other seeds using Intersection Crossover
-    for (let j = i + 1; j < topSeeds.length; j++) {
-      const partner = topSeeds[j].route;
-      if (!partner.c1 || !partner.c2) continue;
+    let generationPool = sortedInitial.slice(0, 12);
+    const GENERATIONS = 2;
+    const ELITE_COUNT = 4;
 
-      signal?.throwIfAborted();
-      await yieldToBrowser(signal);
-      
-      const intersectionOffspring = performIntersectionCrossover(
-        seed,
-        partner,
-        finalSnapAdjacency,
-        nodeCoords,
-        startNodeId
-      );
+    for (let gen = 0; gen < GENERATIONS; gen++) {
+      const elites = pickDiverseElites(generationPool, ELITE_COUNT);
+      const genOffspring = [];
+      const mutateRadius = gen === 0 ? 550 : gen === 1 ? 350 : 220;
 
-      if (intersectionOffspring.length > 0) {
-        intersectionOffspring.forEach((crossRoute, idx) => {
-          evCount++;
-          reportProgress(
-            `Evolving candidate ${evCount}/${totalEvolved}... (${elapsed()}s)`,
-            70 + (evCount / Math.max(totalEvolved, 1)) * 12,
-            "evolution",
+      for (let i = 0; i < elites.length; i++) {
+        const seed = elites[i].route;
+        const wps = seed.waypoints;
+        if (!Array.isArray(wps) || wps.length < 2) continue;
+
+        signal?.throwIfAborted();
+        evCount++;
+        reportProgress(
+          `Refining loops (gen ${gen + 1}/${GENERATIONS})... (${elapsed()}s)`,
+          70 + ((gen * ELITE_COUNT + i) / (GENERATIONS * ELITE_COUNT)) * 12,
+          "evolution",
+        );
+        await yieldToBrowser(signal);
+
+        // 1. Distance-steering mutation: scale waypoints radially toward targetMeters, snapped to best scenic node
+        const distRatio = seed.distanceMeters / Math.max(targetMeters, 1);
+        if (Math.abs(1 - distRatio) > 0.05) {
+          const scale = Math.max(0.7, Math.min(1.42, Math.pow(1 / Math.max(distRatio, 0.35), 0.85)));
+          const steeredWps = wps.map((wp) => {
+            const d = haversineDistance(start, wp) * scale;
+            const brg = bearingBetween(start, wp);
+            const target = destinationPoint(start, d, brg);
+            const bestId = findBestScenicNodeNear(target, 320, finalSnapGraph, nodeSceneryScores, startNodeId);
+            return (bestId !== null ? finalSnapGraph.get(bestId) : null) || target;
+          });
+          const steeredRoute = routeThroughWaypoints(
+            startNodeId,
+            steeredWps,
+            finalSnapGraph,
+            finalSnapAdjacency,
+            nodeCoords,
+            adjacency,
+            settings.preferences,
+            visitedCells,
           );
-          evolvedCandidates.push({
-            ...crossRoute,
-            candidateId: `evolved-cross-intersection-${i}-${j}-${idx}-${Date.now()}`,
-            c1: seed.c1,
-            c2: partner.c2
-          });
-        });
-      } else {
-        // Fallback to geometry-based crossover if no intersection found
-        // Crossover 1: seed C1 + partner C2
-        evCount++;
-        reportProgress(
-          `Evolving candidate ${evCount}/${totalEvolved}... (${elapsed()}s)`,
-          70 + (evCount / Math.max(totalEvolved, 1)) * 12,
-          "evolution",
-        );
+          if (steeredRoute) {
+            genOffspring.push({
+              ...steeredRoute,
+              candidateId: `evo-g${gen}-steer-${i}-${Date.now()}`,
+              waypoints: steeredWps,
+            });
+          }
+        }
 
-        const crossRoute1 = routeLoop(startNodeId, seed.c1, partner.c2, finalSnapGraph, finalSnapAdjacency, nodeCoords, adjacency, settings.preferences, visitedCells);
-        if (crossRoute1) {
-          evolvedCandidates.push({
-            ...crossRoute1,
-            candidateId: `evolved-cross1-fallback-${i}-${j}-${Date.now()}`,
-            c1: seed.c1,
-            c2: partner.c2
+        // 2. Scenic local mutation: perturb 1-2 waypoints toward a nearby high-scenery node
+        const mutWps = wps.map((wp) => {
+          const jittered = mutatePoint(wp, mutateRadius);
+          const bestId = findBestScenicNodeNear(jittered, 300, finalSnapGraph, nodeSceneryScores, startNodeId);
+          return (bestId !== null ? finalSnapGraph.get(bestId) : null) || jittered;
+        });
+        const mutRoute = routeThroughWaypoints(
+          startNodeId,
+          mutWps,
+          finalSnapGraph,
+          finalSnapAdjacency,
+          nodeCoords,
+          adjacency,
+          settings.preferences,
+          visitedCells,
+        );
+        if (mutRoute) {
+          genOffspring.push({
+            ...mutRoute,
+            candidateId: `evo-g${gen}-scenic-${i}-${Date.now()}`,
+            waypoints: mutWps,
           });
         }
 
-        // Crossover 2: partner C1 + seed C2
-        evCount++;
-        reportProgress(
-          `Evolving candidate ${evCount}/${totalEvolved}... (${elapsed()}s)`,
-          70 + (evCount / Math.max(totalEvolved, 1)) * 12,
-          "evolution",
-        );
-
-        const crossRoute2 = routeLoop(startNodeId, partner.c1, seed.c2, finalSnapGraph, finalSnapAdjacency, nodeCoords, adjacency, settings.preferences, visitedCells);
-        if (crossRoute2) {
-          evolvedCandidates.push({
-            ...crossRoute2,
-            candidateId: `evolved-cross2-fallback-${i}-${j}-${Date.now()}`,
-            c1: partner.c1,
-            c2: seed.c2
-          });
+        // 3. On gen 0, if a 2-waypoint elite is short of target, try inserting a scenic 3rd anchor
+        if (gen === 0 && wps.length === 2 && distRatio < 0.95) {
+          const mid = midpointBetween(wps[0], wps[1]);
+          const outBrg = bearingBetween(start, mid);
+          const pushDist = Math.max(300, (targetMeters - seed.distanceMeters) * 0.35);
+          const pushed = destinationPoint(mid, pushDist, outBrg);
+          const bestMidId = findBestScenicNodeNear(pushed, 450, finalSnapGraph, nodeSceneryScores, startNodeId);
+          const thirdWp = (bestMidId !== null ? finalSnapGraph.get(bestMidId) : null) || pushed;
+          const triWps = [wps[0], thirdWp, wps[1]];
+          const triRoute = routeThroughWaypoints(
+            startNodeId,
+            triWps,
+            finalSnapGraph,
+            finalSnapAdjacency,
+            nodeCoords,
+            adjacency,
+            settings.preferences,
+            visitedCells,
+          );
+          if (triRoute) {
+            genOffspring.push({
+              ...triRoute,
+              candidateId: `evo-g${gen}-insert3-${i}-${Date.now()}`,
+              waypoints: triWps,
+            });
+          }
         }
       }
+
+      // 4. Intersection crossover between top elite pairs (zero A* cost!)
+      for (let i = 0; i < elites.length; i++) {
+        for (let j = i + 1; j < elites.length; j++) {
+          const offspring = performIntersectionCrossover(
+            elites[i].route,
+            elites[j].route,
+            finalSnapAdjacency,
+            nodeCoords,
+            startNodeId,
+          );
+          for (let k = 0; k < offspring.length; k++) {
+            const wpsA = elites[i].route.waypoints || [];
+            const wpsB = elites[j].route.waypoints || [];
+            genOffspring.push({
+              ...offspring[k],
+              candidateId: `evo-g${gen}-cross-${i}-${j}-${k}-${Date.now()}`,
+              waypoints: wpsA.length && wpsB.length ? [wpsA[0], wpsB[wpsB.length - 1]] : wpsA,
+            });
+          }
+        }
+      }
+
+      for (const child of genOffspring) {
+        evolvedCandidates.push(child);
+        const scoredChild = await scoreInline(child);
+        generationPool.push(scoredChild);
+      }
     }
-  }
   }
   const evolvedRoutingElapsedMs = Math.round(performance.now() - evolvedRoutingStartedAt);
 
