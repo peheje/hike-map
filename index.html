@@ -1195,6 +1195,7 @@ function renderCompare(){
       <dl class="kv"><dt>Distance</dt><dd>${nf1.format(t.km)} km</dd><dt>Tid</dt><dd>${fmtDur(t.dur)}</dd><dt>Stigning</dt><dd>${t.gain ? '+' + t.gain + ' m' : '–'}</dd><dt>Nyt terræn</dt><dd>${nf1.format(t.newKm)} km (${t.km ? Math.round(100*t.newKm/t.km) : 0}%)</dd></dl>
       <div class="actions">
         <button class="primary" type="button" id="cmpSel">Sammenlign med resten</button>
+        ${/^\d{4}-\d{2}-\d{2}$/.test(t.date) ? `<a class="btn" href="https://photos.google.com/search/%23date_range%3A${t.date.replace(/-/g,'')}-${t.date.replace(/-/g,'')}" target="_blank" rel="noopener">Google Fotos</a>` : ''}
         ${t.viewUrl ? `<a class="btn" href="${esc(t.viewUrl)}" target="_blank" rel="noopener">Åbn i Drive</a>` : ''}
         <a class="btn" href="https://www.openstreetmap.org/?mlat=${t.pts[0][0]}&mlon=${t.pts[0][1]}#map=14/${t.pts[0][0]}/${t.pts[0][1]}" target="_blank" rel="noopener">OpenStreetMap</a>
       </div>
@@ -1210,7 +1211,17 @@ function onCompareClick(e){
   else if (b.id === 'save') saveToDrive(b);
   else if (b.id === 'dlGpx' && S.cand) exportGpx(S.cand);
   else if (b.id === 'editToggle') setEditMode(!EDIT.active);
-  else if (b.dataset.id) select(b.dataset.id, false);
+  else if (b.dataset.id){
+    const id = b.dataset.id;
+    const t = S.byId.get(id);
+    if (t){
+      const yr = t.date.slice(0, 4);
+      if (yr && !S.years.has(yr)){ S.years.add(yr); renderYears(); }
+      setTab('hikes');
+      S.selected = null;
+      select(id, true);
+    }
+  }
 }
 $('compare').addEventListener('click', onCompareClick);
 $('genDetail').addEventListener('click', onCompareClick);
