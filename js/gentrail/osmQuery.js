@@ -9,6 +9,9 @@ export function buildFeatureQuery(bounds) {
   way["natural"~"^(wood|water|beach|coastline)$"](${bbox});
   way["leisure"~"^(nature_reserve|park|recreation_ground)$"](${bbox});
   way["waterway"~"^(river|stream)$"](${bbox});
+  relation["landuse"="forest"](${bbox});
+  relation["natural"~"^(wood|water|beach)$"](${bbox});
+  relation["leisure"="nature_reserve"](${bbox});
 );
 out geom;
 `.trim();

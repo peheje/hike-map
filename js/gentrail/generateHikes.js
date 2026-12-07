@@ -446,13 +446,32 @@ async function generateHikesWithWorker(
       return { route, score: sc, rep };
     };
 
-    const pickDiverseElites = (scoredPool, limit) => {
+    const pickDiverseElites = (scoredPool, limit, includeScenicOffDistance = false) => {
       const ordered = [...scoredPool].sort((a, b) => b.score.total - a.score.total);
       const elites = [];
       for (const item of ordered) {
         if (elites.length >= limit) break;
         const tooClose = elites.some((e) => routesAreTooSimilar(e.route, item.route));
         if (!tooClose) elites.push(item);
+      }
+      if (includeScenicOffDistance) {
+        // Also rescue up to 2 top-scenery routes that were penalized only for being off-distance,
+        // so distance-steering can resize them onto targetMeters!
+        const byScenery = [...scoredPool]
+          .filter((item) => !elites.includes(item) && (item.score.components?.distanceMatchScore?.value ?? 100) < 70)
+          .sort((a, b) => {
+            const scA = (a.score.total || 0) + (100 - (a.score.components?.distanceMatchScore?.value ?? 100)) * 0.22;
+            const scB = (b.score.total || 0) + (100 - (b.score.components?.distanceMatchScore?.value ?? 100)) * 0.22;
+            return scB - scA;
+          });
+        let rescued = 0;
+        for (const item of byScenery) {
+          if (rescued >= 2) break;
+          if (!elites.some((e) => routesAreTooSimilar(e.route, item.route))) {
+            elites.push(item);
+            rescued += 1;
+          }
+        }
       }
       if (elites.length < limit) {
         for (const item of ordered) {
@@ -463,12 +482,13 @@ async function generateHikesWithWorker(
       return elites;
     };
 
-    let generationPool = sortedInitial.slice(0, 12);
+    // Keep full initial pool (not just top 12) so high-scenery off-distance routes can be rescued & resized
+    let generationPool = [...sortedInitial];
     const GENERATIONS = 2;
     const ELITE_COUNT = 4;
 
     for (let gen = 0; gen < GENERATIONS; gen++) {
-      const elites = pickDiverseElites(generationPool, ELITE_COUNT);
+      const elites = pickDiverseElites(generationPool, ELITE_COUNT, gen === 0);
       const genOffspring = [];
       const mutateRadius = gen === 0 ? 550 : gen === 1 ? 350 : 220;
 

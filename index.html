@@ -1240,6 +1240,19 @@ const GEN_DEFAULTS = {
   avoidRepetitions: 9,
   beachWalking: true,
 };
+function preferencesForFocus(focus){
+  const p = { ...GEN_DEFAULTS };
+  if (focus === 'forest'){
+    p.forest = 10; p.trail = 10; p.water = 3; p.avoidMinorRoads = 5;
+  } else if (focus === 'water'){
+    p.water = 10; p.forest = 6; p.trail = 8; p.beachWalking = true;
+  } else if (focus === 'hills'){
+    p.forest = 8; p.trail = 9; p.water = 4;
+  } else if (focus === 'flat'){
+    p.forest = 6; p.trail = 7; p.water = 7; p.avoidMinorRoads = 2;
+  }
+  return p;
+}
 const GEN = { picking: false, start: null, vias: [], focus: 'balanced', ctrl: null, running: false, modPromise: null, orsPromise: null, cutPromise: null };
 function setGenFocus(f){
   const valid = ['balanced', 'forest', 'water', 'hills', 'flat'];
@@ -1402,32 +1415,21 @@ async function runGenerator(){
     const viaLabel = GEN.vias.length ? ` · ${GEN.vias.length} via-punkt${GEN.vias.length === 1 ? '' : 'er'}` : '';
     let built = [];
 
-    if (orsKey){
+    if (areaMode && orsKey){
       GEN.orsPromise ??= import('./js/ors.js?v=16');
-      const { generateOrsHikes, generateAreaOrsHikes } = await GEN.orsPromise;
+      const { generateAreaOrsHikes } = await GEN.orsPromise;
       const b = map.getBounds();
       const focus = GEN.focus;
-      const result = areaMode
-        ? await generateAreaOrsHikes({
-            apiKey: orsKey,
-            bounds: { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
-            targetDistanceKm: km,
-            candidateCount: 5,
-            scoreStart: pt => scoreAreaStart(pt, km, preferNew),
-            focus,
-          }, (status, info) => {
-            setGenStatus(status, false, info?.percent ?? 0);
-          }, GEN.ctrl.signal)
-        : await generateOrsHikes({
-            apiKey: orsKey,
-            start: GEN.start,
-            viaPoints: GEN.vias,
-            targetDistanceKm: km,
-            candidateCount: 5,
-            focus,
-          }, (status, info) => {
-            setGenStatus(status, false, info?.percent ?? 0);
-          }, GEN.ctrl.signal);
+      const result = await generateAreaOrsHikes({
+        apiKey: orsKey,
+        bounds: { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() },
+        targetDistanceKm: km,
+        candidateCount: 5,
+        scoreStart: pt => scoreAreaStart(pt, km, preferNew),
+        focus,
+      }, (status, info) => {
+        setGenStatus(status, false, info?.percent ?? 0);
+      }, GEN.ctrl.signal);
 
       const colors = ['#ef6c3e', '#35a878', '#4c7fe8', '#b66de0', '#e5aa2f'];
       built = (result.routes || []).map((item, idx) => {
@@ -1481,7 +1483,7 @@ async function runGenerator(){
         viaPoints: GEN.vias,
         targetDistanceKm: km,
         candidateCount: 5,
-        preferences: { ...GEN_DEFAULTS },
+        preferences: preferencesForFocus(GEN.focus),
         visitedCells,
       }, (status, info) => {
         setGenStatus(status, false, info?.percent ?? 0);
