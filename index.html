@@ -1276,8 +1276,16 @@ function setGenStatus(msg, err, pct){
   const el = $('genStatus'); el.classList.toggle('err', !!err);
   if (!msg){ el.innerHTML = ''; return; }
   const busy = pct != null;
-  const bar = busy ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></div>` : '';
-  el.innerHTML = `<div class="gen-status-row">${busy ? '<span class="spin" aria-hidden="true"></span>' : ''}<span>${esc(msg)}</span></div>${bar}`;
+  const w = busy ? `${Math.max(0, Math.min(100, Math.round(pct)))}%` : '';
+  if (busy && el.querySelector('.spin')){
+    const txt = el.querySelector('.gen-status-text');
+    const fill = el.querySelector('.bar i');
+    if (txt) txt.textContent = msg;
+    if (fill) fill.style.width = w;
+    return;
+  }
+  const bar = busy ? `<div class="bar"><i style="width:${w}"></i></div>` : '';
+  el.innerHTML = `<div class="gen-status-row">${busy ? '<span class="spin" aria-hidden="true"></span>' : ''}<span class="gen-status-text">${esc(msg)}</span></div>${bar}`;
 }
 function setGenPicking(on){
   GEN.picking = !!on;
