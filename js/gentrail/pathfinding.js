@@ -1,3 +1,12 @@
+import {
+  BIT_BEACH,
+  BIT_FOREST,
+  BIT_MOTORWAY,
+  BIT_ROAD,
+  BIT_URBAN,
+  BIT_WATER,
+} from "./sceneryGrid.js";
+
 export function haversineDistance(p1, p2) {
   const radius = 6371000;
   const dLat = ((p2.lat - p1.lat) * Math.PI) / 180;
@@ -97,7 +106,7 @@ function traversalCostMultiplier(edge, preferences) {
   } else if (["tertiary", "tertiary_link", "residential", "service", "unclassified", "living_street"].includes(highway)) {
     weight = isUnpaved
       ? 1 - (preferences.trail ?? 8) * 0.05
-      : 2 + (preferences.avoidMinorRoads ?? 3) * 0.8;
+      : 2.4 + (preferences.avoidMinorRoads ?? 3) * 1.1;
   } else if (["path", "footway", "track", "pedestrian", "steps"].includes(highway)) {
     weight = isUnpaved
       ? 0.8 - (preferences.trail ?? 8) * 0.05
@@ -108,6 +117,29 @@ function traversalCostMultiplier(edge, preferences) {
       (preferences.water ?? 5) * 0.05 -
       (preferences.trail ?? 8) * 0.015;
   }
+
+  // Scenery-aware edge modulation (baked from SceneryGrid onto edge.scenery)
+  const scenery = edge.scenery || 0;
+  if (scenery) {
+    let sceneryFactor = 1;
+    if (scenery & BIT_FOREST) {
+      sceneryFactor -= 0.035 * (preferences.forest ?? 7);
+    }
+    if (scenery & (BIT_WATER | BIT_BEACH)) {
+      sceneryFactor -= 0.035 * (preferences.water ?? 5);
+    }
+    if (scenery & BIT_URBAN) {
+      sceneryFactor += 0.11 * (preferences.forest ?? 7);
+    }
+    if (scenery & BIT_MOTORWAY) {
+      sceneryFactor += 0.14 * (preferences.avoidHighways ?? 10);
+    }
+    if ((scenery & BIT_ROAD) && !["primary", "secondary", "primary_link", "secondary_link"].includes(highway)) {
+      sceneryFactor += 0.05 * (preferences.avoidRoads ?? 8);
+    }
+    weight *= Math.max(0.4, sceneryFactor);
+  }
+
   return Math.max(0.1, weight);
 }
 
@@ -117,19 +149,19 @@ export function minimumTraversalCostMultiplier(preferences) {
   return Math.min(
     1,
     traversalCostMultiplier(
-      { highway: "tertiary", surface: "gravel" },
+      { highway: "tertiary", surface: "gravel", scenery: BIT_FOREST | BIT_WATER },
       preferences,
     ),
     traversalCostMultiplier(
-      { highway: "path", surface: "" },
+      { highway: "path", surface: "", scenery: BIT_FOREST | BIT_WATER },
       preferences,
     ),
     traversalCostMultiplier(
-      { highway: "path", surface: "gravel" },
+      { highway: "path", surface: "gravel", scenery: BIT_FOREST | BIT_WATER },
       preferences,
     ),
     traversalCostMultiplier(
-      { highway: "beach", surface: "sand" },
+      { highway: "beach", surface: "sand", scenery: BIT_FOREST | BIT_WATER | BIT_BEACH },
       preferences,
     ),
   );

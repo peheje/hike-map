@@ -1,6 +1,6 @@
 import { repetitionMetrics } from "./geo.js";
 import { DefaultRouteScorer } from "./scoring/scoreRoute.js";
-import { buildSpatialIndex } from "./scoring/featureAnalysis.js";
+import { buildSceneryGrid } from "./sceneryGrid.js";
 import {
   routesExactlyMatch,
   selectDistinctScoredRoutes,
@@ -86,8 +86,8 @@ export async function scoreRoutes(request, onProgress) {
   const scorer = new DefaultRouteScorer();
   
   const tIdx0 = performance.now();
-  const spatialIndex = buildSpatialIndex(request.osmFeatures);
-  console.log(`[Worker] scoreRoutes: spatial index built in ${Math.round(performance.now() - tIdx0)}ms`);
+  const sceneryGrid = buildSceneryGrid(request.osmFeatures, request.settings?.start?.lat ?? null);
+  console.log(`[Worker] scoreRoutes: scenery grid built in ${Math.round(performance.now() - tIdx0)}ms (${sceneryGrid.cells.size} cells)`);
 
   const scored = [];
   for (let idx = 0; idx < request.routes.length; idx++) {
@@ -99,7 +99,7 @@ export async function scoreRoutes(request, onProgress) {
       osmFeatures: request.osmFeatures,
       featureDataAvailable: request.featureDataAvailable,
       repetitionMetrics: request.repetitionByRoute[route.candidateId],
-      spatialIndex,
+      sceneryGrid,
     });
     const dtRoute = Math.round(performance.now() - tRoute0);
     console.log(`[Worker] scoreRoutes: scored route ${idx + 1}/${request.routes.length} in ${dtRoute}ms (candidateId: ${route.candidateId})`);
