@@ -1216,7 +1216,7 @@ function onCompareClick(e){
     const t = S.byId.get(id);
     if (t){
       const yr = t.date.slice(0, 4);
-      if (yr && !S.years.has(yr)){ S.years.add(yr); renderYears(); }
+      if (yr && S.hiddenYears.has(yr)){ S.hiddenYears.delete(yr); renderYears(); }
       setTab('hikes');
       S.selected = null;
       select(id, true);
