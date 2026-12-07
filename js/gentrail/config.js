@@ -3,24 +3,24 @@ export const ROUTE_DIVERSITY_MINIMUM_DIFFERENT_FRACTION = 0.5;
 export const SCORING_WEIGHTS = {
   // Positive components (base weight + preference multiplier if applicable)
   positive: {
-    distanceMatchScore: 18,
-    loopQualityScore: 29,
+    distanceMatchScore: 17,
+    loopQualityScore: 22,
     forestBase: 4,
-    forestMultiplier: 1.4,
+    forestMultiplier: 1.5,
     waterBase: 3,
-    waterMultiplier: 0.8,
+    waterMultiplier: 1.4,
     beachMultiplier: 0.8,
     gravelTrailBase: 4,
-    gravelTrailMultiplier: 1.3,
+    gravelTrailMultiplier: 1.4,
     varietyScore: 8,
   },
   // Negative components (preference multipliers)
   negative: {
-    roadMultiplier: 0.95,
-    motorwayMultiplier: 1.35,
-    minorRoadMultiplier: 1.8,
-    repetitionMultiplier: 2.2,
-    urbanMultiplier: 2, // multiplied by preference.forest
+    roadMultiplier: 1.15,
+    motorwayMultiplier: 1.5,
+    minorRoadMultiplier: 2.4,
+    repetitionMultiplier: 2.3,
+    urbanMultiplier: 2.8, // multiplied by max(preference.forest, 7)
   },
   // Repetition constraints
   repetitionCap: {

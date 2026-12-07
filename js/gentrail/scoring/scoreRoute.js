@@ -140,8 +140,9 @@ export class DefaultRouteScorer {
       waterScore:
         SCORING_WEIGHTS.positive.waterBase +
         preferences.water * SCORING_WEIGHTS.positive.waterMultiplier,
-      beachScore:
-        preferences.water * SCORING_WEIGHTS.positive.beachMultiplier,
+      beachScore: sceneryGrid.hasCategory(BIT_BEACH)
+        ? preferences.water * SCORING_WEIGHTS.positive.beachMultiplier
+        : 0,
       gravelTrailScore:
         SCORING_WEIGHTS.positive.gravelTrailBase +
         preferences.trail * SCORING_WEIGHTS.positive.gravelTrailMultiplier,
@@ -167,7 +168,7 @@ export class DefaultRouteScorer {
       preferences.avoidRepetitions *
       SCORING_WEIGHTS.negative.repetitionMultiplier;
     const urbanWeight =
-      preferences.forest * SCORING_WEIGHTS.negative.urbanMultiplier;
+      Math.max(preferences.forest, 7) * SCORING_WEIGHTS.negative.urbanMultiplier;
     components.roadPenalty.weightedPoints =
       -(components.roadPenalty.value / 100) * roadWeight;
     components.motorwayPenalty.weightedPoints =
