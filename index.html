@@ -1175,7 +1175,7 @@ function compareCardHtml(c){
       <div class="actions">
         ${!c.skipId && c.b64 ? `<button class="primary" type="button" id="save" ${S.token ? '' : 'disabled'}>Gem i Drive</button>` : ''}
         ${!c.skipId && !c.b64 ? `<button class="primary" type="button" id="dlGpx">Download GPX</button>` : ''}
-        ${c.genId ? `<button type="button" id="editToggle" aria-pressed="${EDIT.active}">${EDIT.active ? 'Luk tilpasning' : 'Tilpas rute'}</button>` : ''}
+        ${c.genId ? `<button type="button" id="editToggle" aria-pressed="${EDIT.active}">${EDIT.active ? 'Luk tilpasning' : 'Tilpas rute'}</button>` : `<button type="button" id="openInEditor">Tilpas rute</button>`}
         ${c.osmUrl ? `<a class="btn" href="${esc(c.osmUrl)}" target="_blank" rel="noopener">OpenStreetMap</a>` : ''}
         <button type="button" id="clear">${c.genId ? 'Skjul' : 'Luk sammenligning'}</button>
       </div>
@@ -1204,6 +1204,26 @@ function renderCompare(){
   el.innerHTML = h;
   genEl.innerHTML = (c && c.genId) ? compareCardHtml(c) : '';
 }
+function openCandidateInEditor(){
+  const c = S.cand;
+  if (!c || c.genId || !c.pts?.length) return;
+  const colors = ['#ef6c3e', '#35a878', '#4c7fe8', '#b66de0', '#e5aa2f'];
+  const base = {
+    genId: `gpx-${Date.now()}`,
+    name: c.name || 'Importeret GPX',
+    title: c.title || 'Importeret GPX',
+    pts: c.pts,
+    bbox: c.bbox,
+    color: colors[S.genRoutes.length % colors.length],
+  };
+  const route = compare(base, null);
+  S.genRoutes.push(route);
+  setTab('build');
+  setCandidate(route, null, { noFly: true });
+  renderGenControls();
+  setEditMode(true);
+  $('genDetail').scrollIntoView({ block: 'nearest' });
+}
 function onCompareClick(e){
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'clear'){ if (EDIT.active) setEditMode(false); S.cand = null; redrawTrails(); drawRoutes(); renderRoutes(); renderCompare(); saveUiState(); }
@@ -1211,6 +1231,7 @@ function onCompareClick(e){
   else if (b.id === 'save') saveToDrive(b);
   else if (b.id === 'dlGpx' && S.cand) exportGpx(S.cand);
   else if (b.id === 'editToggle') setEditMode(!EDIT.active);
+  else if (b.id === 'openInEditor') openCandidateInEditor();
   else if (b.dataset.id){
     const id = b.dataset.id;
     const t = S.byId.get(id);
