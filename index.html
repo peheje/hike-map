@@ -822,6 +822,18 @@ function renderYears(){
 }
 $('years').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const y = b.dataset.y; S.hiddenYears.has(y) ? S.hiddenYears.delete(y) : S.hiddenYears.add(y); renderYears(); renderList(); redrawTrails(); saveUiState(); });
 
+const isAndroid = /Android/i.test(navigator.userAgent);
+function photosUrl(date){
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
+  const ymd = date.replace(/-/g, '');
+  const path = `photos.google.com/search/%23date_range%3A${ymd}-${ymd}`;
+  const web = `https://${path}`;
+  return isAndroid ? `intent://${path}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(web)};end` : web;
+}
+function photosLinkHtml(date){
+  const url = photosUrl(date);
+  return url ? `<a class="btn" href="${url}"${isAndroid ? '' : ' target="_blank" rel="noopener"'}>Google Fotos</a>` : '';
+}
 function renderList(){
   if (!S.tracks.length){ return; }
   const groups = new Map();
@@ -833,9 +845,9 @@ function renderList(){
       const [, m, d] = t.date.split('-');
       const pct = t.km ? Math.round(100 * t.newKm / t.km) : 0;
       const sel = S.selected === t.id;
-      const ymd = sel && /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date.replace(/-/g, '') : '';
+      const pLink = sel ? photosLinkHtml(t.date) : '';
       const span = sel ? fmtSpan(t.start, t.dur) : '';
-      const photos = (ymd || span) ? `<div class="row-actions">${ymd ? `<a class="btn" href="https://photos.google.com/search/%23date_range%3A${ymd}-${ymd}" target="_blank" rel="noopener">Google Fotos</a>` : ''}${span ? `<span class="row-time">${span}</span>` : ''}</div>` : '';
+      const photos = (pLink || span) ? `<div class="row-actions">${pLink}${span ? `<span class="row-time">${span}</span>` : ''}</div>` : '';
       h += `<div class="row${sel?' sel':''}" tabindex="0" role="button" data-id="${t.id}"><div class="d">${+d}. ${MONTHS[+m-1]}<i class="sw" style="background:${S.colors.get(t.id) || 'transparent'}"></i></div><div class="n">${esc(t.name)}<em>${pct}% nyt terræn${t.gain ? ` · +${t.gain} m` : ''}</em></div><div class="k">${nf1.format(t.km)} km</div>${photos}</div>`;
     }
   }
@@ -1347,7 +1359,7 @@ function renderCompare(){
       <dl class="kv"><dt>Distance</dt><dd>${nf1.format(t.km)} km</dd><dt>Tid</dt><dd>${fmtDur(t.dur)}</dd><dt>Stigning</dt><dd>${t.gain ? '+' + t.gain + ' m' : '–'}</dd><dt>Nyt terræn</dt><dd>${nf1.format(t.newKm)} km (${t.km ? Math.round(100*t.newKm/t.km) : 0}%)</dd></dl>
       <div class="actions">
         <button class="primary" type="button" id="cmpSel">Sammenlign med resten</button>
-        ${/^\d{4}-\d{2}-\d{2}$/.test(t.date) ? `<a class="btn" href="https://photos.google.com/search/%23date_range%3A${t.date.replace(/-/g,'')}-${t.date.replace(/-/g,'')}" target="_blank" rel="noopener">Google Fotos</a>` : ''}
+        ${photosLinkHtml(t.date)}
         ${t.viewUrl ? `<a class="btn" href="${esc(t.viewUrl)}" target="_blank" rel="noopener">Åbn i Drive</a>` : ''}
         <a class="btn" href="https://www.openstreetmap.org/?mlat=${t.pts[0][0]}&mlon=${t.pts[0][1]}#map=14/${t.pts[0][0]}/${t.pts[0][1]}" target="_blank" rel="noopener">OpenStreetMap</a>
       </div>
@@ -2029,10 +2041,12 @@ function renderMapCard(){
   } else if (t){
     $('mcTitle').textContent = t.name;
     $('mcMeta').textContent = `${fmtDate(t.date)} · ${nf1.format(t.km)} km${t.newKm != null ? ` · ${nf1.format(t.newKm)} km nyt` : ''}`;
-    const ymd = /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date.replace(/-/g, '') : '';
+    const pUrl = photosUrl(t.date);
     if (photosEl){
-      if (ymd){
-        photosEl.href = `https://photos.google.com/search/%23date_range%3A${ymd}-${ymd}`;
+      if (pUrl){
+        photosEl.href = pUrl;
+        if (isAndroid){ photosEl.removeAttribute('target'); photosEl.removeAttribute('rel'); }
+        else { photosEl.target = '_blank'; photosEl.rel = 'noopener'; }
         photosEl.hidden = false;
       } else {
         photosEl.hidden = true;
