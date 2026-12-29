@@ -253,14 +253,15 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
   .mnav-badge{position:absolute;top:5px;left:calc(50% + 9px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--sel);color:#fff;font:700 10px/16px var(--display);text-align:center}
 
   /* Compact floating summary card on Kort view */
-  .map-card{display:flex;align-items:center;gap:10px;position:fixed;left:10px;right:10px;bottom:calc(var(--mnav-h) + 10px);z-index:550;background:color-mix(in srgb,var(--paper) 96%,transparent);backdrop-filter:blur(8px);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+  .map-card{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;position:fixed;left:10px;right:10px;bottom:calc(var(--mnav-h) + 10px);z-index:550;background:color-mix(in srgb,var(--paper) 96%,transparent);backdrop-filter:blur(8px);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
   .map-card[hidden]{display:none}
   .app:not([data-view="map"]) .map-card{display:none}
-  .mc-body{flex:1;min-width:0}
+  .mc-body{flex:1 1 140px;min-width:0}
   .mc-title{font:700 17px/1.15 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
   .mc-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-  .mc-actions{display:flex;align-items:center;gap:6px;flex:none}
-  .mc-actions button{font-size:12px;padding:7px 10px;min-height:34px}
+  .mc-actions{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+  .mc-actions button,.mc-actions .btn{font-size:12px;padding:7px 10px;min-height:34px;white-space:nowrap}
+  .mc-actions [hidden]{display:none}
   .mc-close{border-color:var(--rule);padding:7px 9px!important;color:var(--muted)!important}
 
   /* Picking banner on Kort view */
@@ -302,6 +303,7 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
         <div class="mc-meta" id="mcMeta"></div>
       </div>
       <div class="mc-actions">
+        <a class="btn" id="mcPhotos" target="_blank" rel="noopener" hidden>Google Fotos</a>
         <button class="primary" type="button" id="mcDetails">Detaljer</button>
         <button type="button" class="mc-close" id="mcClose" aria-label="Luk">×</button>
       </div>
@@ -2010,11 +2012,13 @@ function renderMapCard(){
   const card = $('mapCard');
   if (!card) return;
   const c = S.cand, t = S.byId.get(S.selected);
+  const photosEl = $('mcPhotos');
   if (c){
     const pct = c.totalKm ? Math.round(100 * c.knownKm / c.totalKm) : 0;
     const nw = c.totalKm - c.knownKm;
     $('mcTitle').textContent = c.name || 'Ruteforslag';
     $('mcMeta').textContent = `${nf1.format(c.totalKm)} km · ${nf1.format(nw)} km nyt (${100 - pct}%)`;
+    if (photosEl) photosEl.hidden = true;
     $('mcDetails').onclick = () => setMobileView(c.genId ? 'build' : 'hikes');
     $('mcClose').onclick = () => {
       if (EDIT.active) setEditMode(false);
@@ -2025,13 +2029,23 @@ function renderMapCard(){
   } else if (t){
     $('mcTitle').textContent = t.name;
     $('mcMeta').textContent = `${fmtDate(t.date)} · ${nf1.format(t.km)} km${t.newKm != null ? ` · ${nf1.format(t.newKm)} km nyt` : ''}`;
-    $('mcDetails').onclick = () => setMobileView('hikes');
+    const ymd = /^\d{4}-\d{2}-\d{2}$/.test(t.date) ? t.date.replace(/-/g, '') : '';
+    if (photosEl){
+      if (ymd){
+        photosEl.href = `https://photos.google.com/search/%23date_range%3A${ymd}-${ymd}`;
+        photosEl.hidden = false;
+      } else {
+        photosEl.hidden = true;
+      }
+    }
+    $('mcDetails').onclick = () => { setMobileView('hikes'); centerRow(t.id); };
     $('mcClose').onclick = () => {
       S.selected = null;
       redrawTrails(); renderList(); renderCompare();
     };
     card.hidden = false;
   } else {
+    if (photosEl) photosEl.hidden = true;
     card.hidden = true;
   }
 }
