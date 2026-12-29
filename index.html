@@ -823,7 +823,9 @@ function renderYears(){
 $('years').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const y = b.dataset.y; S.hiddenYears.has(y) ? S.hiddenYears.delete(y) : S.hiddenYears.add(y); renderYears(); renderList(); redrawTrails(); saveUiState(); });
 
 function photosUrl(date){
-  return /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? `https://photos.google.com/search/${date}` : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
+  const ymd = date.replace(/-/g, '');
+  return `https://photos.google.com/search/%23date_range%3A${ymd}-${ymd}`;
 }
 function photosLinkHtml(date){
   const url = photosUrl(date);
