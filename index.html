@@ -3,6 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Personligt kort over vandreture med GPX-overlap, ruteplanlægning og Google Drive-synkronisering.">
+<meta name="theme-color" content="#f6f5ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1d1a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vandrekort">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <title>Vandrekort</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,23 +49,26 @@ body{margin:0}
   --paper:#1b1d1a;--land:#262923;--sea:#141b1f;--lake:#1f3a46;--river:#2f5868;--ink:#ecebe2;--muted:#a3a597;--rule:#33362f;
   --chip:#2c2f28;--btn:#ecebe2;--btn-fg:#1b1d1a;color-scheme:dark}
 
-html,body{height:100%}
+html,body{height:100%;height:100dvh;overscroll-behavior:none}
 body{background:var(--paper);color:var(--ink);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums}
-.app{height:100%;display:grid;grid-template-columns:minmax(300px,370px) minmax(0,1fr);min-height:0}
+.app{height:100%;display:grid;grid-template-columns:minmax(310px,376px) minmax(0,1fr);min-height:0}
 .panel,.mapwrap{min-width:0}
 #map{height:100%;min-height:0;background:var(--sea);order:2}
 .panel{order:1;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule);background:var(--paper)}
-.scroll{overflow-y:auto;min-height:0;flex:1;padding:0 18px 24px}
-header{padding:18px 18px 12px;display:grid;gap:10px;border-bottom:1px solid var(--rule)}
-h1{margin:0;font:700 30px/1 var(--display);letter-spacing:.01em;text-wrap:balance}
-h1 small{display:block;font:500 12px/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.scroll{overflow-y:auto;overscroll-behavior-y:contain;min-height:0;flex:1;padding:0 18px 24px}
+header{padding:16px 18px 12px;display:grid;gap:10px;border-bottom:1px solid var(--rule)}
+.hdr-top{display:grid;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-icon{width:34px;height:34px;border-radius:8px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+h1{margin:0;font:700 28px/1 var(--display);letter-spacing:.01em;text-wrap:balance;min-width:0}
+h1 small{display:block;font:500 11.5px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stats{display:flex;gap:18px;flex-wrap:wrap}
-.stat b{display:block;font:600 24px/1 var(--display)}
-.stat span{font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.stat b{display:block;font:600 22px/1 var(--display)}
+.stat span{font-size:11px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 header .actions{flex-wrap:nowrap;gap:6px}
-header .actions button{flex:1 1 auto;justify-content:center;white-space:nowrap;padding:8px 10px;font-size:13px;min-width:0}
-button,.btn{font:600 14px/1 var(--body);border-radius:6px;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:9px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+header .actions button{flex:1 1 0;justify-content:center;white-space:nowrap;padding:8px 8px;font-size:13px;min-width:0}
+button,.btn{font:600 14px/1 var(--body);border-radius:6px;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:9px 12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent}
 button.primary{background:var(--btn);color:var(--btn-fg);border-color:var(--btn)}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,.btn:focus-visible,.row:focus-visible,.chip:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
@@ -191,8 +205,12 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .leaflet-bar a.vk-locate svg{display:block;width:16px;height:16px}
 .leaflet-bar a.vk-locate.loading svg{animation:vk-pulse 1s ease-in-out infinite}
 @keyframes vk-pulse{0%,100%{opacity:1}50%{opacity:.3}}
-.scale{position:absolute;right:12px;bottom:26px;z-index:500;font:600 12px var(--display);color:var(--ink);pointer-events:none}
+.scale{position:absolute;right:12px;bottom:26px;z-index:500;font:600 12px var(--display);color:var(--ink);pointer-events:none;transition:opacity .15s}
 .scale i{display:block;height:6px;border:2px solid var(--ink);border-top:0;margin-top:2px}
+.mapwrap:has(.timeline:not([hidden])) .scale{opacity:0}
+.leaflet-top{padding-top:env(safe-area-inset-top,0px)}
+.leaflet-left{padding-left:env(safe-area-inset-left,0px)}
+.leaflet-right{padding-right:env(safe-area-inset-right,0px)}
 .mapwrap{position:relative;order:2;min-height:0}
 .mapwrap #map{position:absolute;inset:0}
 .vk-arrow{pointer-events:none}
@@ -200,33 +218,94 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
 .drop[hidden]{display:none}
 .drop{position:fixed;inset:0;z-index:2000;background:color-mix(in srgb,var(--new) 18%,transparent);border:3px dashed var(--new);display:grid;place-items:center;font:700 28px var(--display);color:var(--ink);pointer-events:none}
 .grab{display:none}
+.mnav,.map-card,.pick-banner{display:none}
 
 @media (max-width:760px){
-  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto}
-  .mapwrap{order:1}
-  .grab{display:flex;justify-content:center;align-items:center;padding:8px 0 2px;cursor:grab;touch-action:none;flex:none}
-  .grab::before{content:"";width:38px;height:4px;border-radius:999px;background:var(--rule)}
-  .panel{order:2;border-right:0;border-top:1px solid var(--rule);height:44dvh;transition:height .25s ease;overflow:hidden}
-  .panel.expanded{height:78dvh}
-  .panel.collapsed{height:calc(48px + env(safe-area-inset-bottom,0px))}
-  .panel.collapsed header{padding:2px 16px 8px;border-bottom:0;cursor:pointer}
-  .panel.collapsed h1{font-size:20px}
-  .panel.collapsed h1 small,.panel.collapsed .stats,.panel.collapsed .actions,.panel.collapsed .status,.panel.collapsed .tabs,.panel.collapsed .scroll{display:none}
-  header{padding:4px 16px 8px;gap:8px;touch-action:none;transition:padding .2s ease,gap .2s ease}
-  header .actions button{padding:8px 8px}
-  .panel.expanded header{padding:4px 16px 6px;gap:6px}
-  .panel.expanded h1 small{display:none}
+  :root{--mnav-h:calc(58px + env(safe-area-inset-bottom,0px))}
+  .app{display:block;position:relative;height:100%;overflow:hidden}
+  .mapwrap{position:fixed;left:0;right:0;top:0;bottom:var(--mnav-h);z-index:1}
+  .panel{display:none;position:fixed;left:0;right:0;top:0;bottom:var(--mnav-h);z-index:600;border-right:0;height:auto;overflow:hidden;flex-direction:column;background:var(--paper)}
+  .app[data-view="hikes"] .panel,.app[data-view="build"] .panel{display:flex}
+  .panel .tabs{display:none}
+  .grab{display:none}
+  header{padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;gap:9px;touch-action:auto}
+  .hdr-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{gap:8px;flex:0 0 auto}
+  .brand-icon{width:28px;height:28px;border-radius:7px}
   h1{font-size:24px}
-  .scroll{padding:0 16px 20px}
+  h1 small{display:none}
+  .stats{gap:12px;flex-wrap:nowrap;flex:0 1 auto;min-width:0;justify-content:flex-end}
+  .stat{text-align:right}
+  .stat b{font-size:18px}
+  .stat span{font-size:10px;letter-spacing:.03em;white-space:nowrap}
+  header .actions{gap:6px}
+  header .actions button{min-height:38px;padding:8px 8px;font-size:13px}
+  .status{font-size:12.5px;line-height:1.35}
+  .scroll{padding:0 16px 24px}
+  #paneBuild{padding-top:14px}
+
+  /* Bottom navigation bar (Kort / Mine ture / Byg rute) */
+  .mnav{position:fixed;left:0;right:0;bottom:0;height:var(--mnav-h);padding:0 6px env(safe-area-inset-bottom,0px);display:grid;grid-template-columns:repeat(3,1fr);background:var(--paper);border-top:1px solid var(--rule);z-index:700;box-shadow:0 -2px 12px rgba(0,0,0,.06)}
+  .mnav button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 11px/1 var(--body);letter-spacing:.02em;position:relative}
+  .mnav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .mnav button[aria-selected="true"]{color:var(--sel)}
+  .mnav button[aria-selected="true"]::before{content:"";position:absolute;top:0;left:28%;right:28%;height:2.5px;border-radius:0 0 3px 3px;background:var(--sel)}
+  .mnav-badge{position:absolute;top:5px;left:calc(50% + 9px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--sel);color:#fff;font:700 10px/16px var(--display);text-align:center}
+
+  /* Compact floating summary card on Kort view */
+  .map-card{display:flex;align-items:center;gap:10px;position:fixed;left:10px;right:10px;bottom:calc(var(--mnav-h) + 10px);z-index:550;background:color-mix(in srgb,var(--paper) 96%,transparent);backdrop-filter:blur(8px);border:1px solid var(--rule);border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+  .map-card[hidden]{display:none}
+  .app:not([data-view="map"]) .map-card{display:none}
+  .mc-body{flex:1;min-width:0}
+  .mc-title{font:700 17px/1.15 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .mc-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .mc-actions{display:flex;align-items:center;gap:6px;flex:none}
+  .mc-actions button{font-size:12px;padding:7px 10px;min-height:34px}
+  .mc-close{border-color:var(--rule);padding:7px 9px!important;color:var(--muted)!important}
+
+  /* Picking banner on Kort view */
+  .pick-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:56px;right:10px;z-index:550;background:color-mix(in srgb,var(--paper) 96%,transparent);backdrop-filter:blur(8px);border:1.5px solid var(--sel);border-radius:10px;padding:7px 10px;box-shadow:0 4px 16px rgba(0,0,0,.14);font-size:12.5px;color:var(--ink)}
+  .pick-banner[hidden]{display:none}
+  .app:not([data-view="map"]) .pick-banner{display:none}
+  .pick-banner button{padding:6px 10px;font-size:12px;min-height:30px;flex:none}
+
+  .leaflet-bottom{bottom:4px}
+  .scale{bottom:26px}
+  .app:has(.map-card:not([hidden])) .leaflet-bottom,.app:has(.map-card:not([hidden])) .scale{opacity:0;pointer-events:none}
+
+  /* Route cut editor takes the bottom cleanly */
+  .app:has(.timeline:not([hidden])) .mnav,.app:has(.timeline:not([hidden])) .panel,.app:has(.timeline:not([hidden])) .map-card{display:none}
+  .app:has(.timeline:not([hidden])) .mapwrap{bottom:0}
+  .timeline{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:10px 12px 9px;max-height:52dvh;overflow-y:auto;z-index:800}
+  .tl-head{gap:6px}
+  .tl-actions button{font-size:12px;padding:6px 9px}
+}
+@media (max-width:390px){
+  .stats{gap:9px}
+  .stat:last-child{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" data-view="map">
   <div class="mapwrap">
     <div id="map" role="application" aria-label="Kort over vandreture"></div>
     <div class="scale" id="scale"></div>
+    <div class="pick-banner" id="pickBanner" hidden>
+      <span id="pickBannerText">Tryk på kortet for at sætte startpunkt</span>
+      <button class="primary" type="button" id="pickDone">Færdig</button>
+    </div>
+    <div class="map-card" id="mapCard" hidden>
+      <div class="mc-body">
+        <div class="mc-title" id="mcTitle"></div>
+        <div class="mc-meta" id="mcMeta"></div>
+      </div>
+      <div class="mc-actions">
+        <button class="primary" type="button" id="mcDetails">Detaljer</button>
+        <button type="button" class="mc-close" id="mcClose" aria-label="Luk">×</button>
+      </div>
+    </div>
     <div class="timeline" id="timeline" hidden>
       <div class="tl-head">
         <div class="tl-info" id="tlInfo">Træk i A og B for at vælge stykket der skal klippes ud</div>
@@ -267,11 +346,16 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
   <aside class="panel">
     <div class="grab" id="grab" role="button" tabindex="0" aria-label="Skub eller udvid panelet" aria-expanded="true"></div>
     <header>
-      <h1>Vandrekort<small>Ture fra mappen “Vandreture gpx”</small></h1>
-      <div class="stats" id="stats">
-        <div class="stat"><b id="sN">–</b><span>ture</span></div>
-        <div class="stat"><b id="sKm">–</b><span>km i alt</span></div>
-        <div class="stat"><b id="sU">–</b><span>km unikke</span></div>
+      <div class="hdr-top">
+        <div class="brand">
+          <img class="brand-icon" src="./icons/icon.svg" alt="" width="34" height="34">
+          <h1>Vandrekort<small>Ture fra mappen “Vandreture gpx”</small></h1>
+        </div>
+        <div class="stats" id="stats">
+          <div class="stat"><b id="sN">–</b><span>ture</span></div>
+          <div class="stat"><b id="sKm">–</b><span>km i alt</span></div>
+          <div class="stat"><b id="sU">–</b><span>km unikke</span></div>
+        </div>
       </div>
       <div class="actions">
         <button class="primary" id="pick" type="button" title="Tjek ny GPX">Tjek GPX</button>
@@ -325,6 +409,21 @@ h2{font:600 13px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;col
       </div>
     </div>
   </aside>
+  <nav class="mnav" role="tablist" aria-label="Navigation">
+    <button type="button" role="tab" id="mnavMap" data-view="map" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+      <span>Kort</span>
+    </button>
+    <button type="button" role="tab" id="mnavHikes" data-view="hikes" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+      <span>Mine ture</span>
+    </button>
+    <button type="button" role="tab" id="mnavBuild" data-view="build" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.5"/></svg>
+      <span>Byg rute</span>
+      <span class="mnav-badge" id="mnavBadge" hidden></span>
+    </button>
+  </nav>
 </div>
 <div class="drop" id="drop" hidden>Slip GPX-filen for at sammenligne</div>
 
@@ -750,12 +849,11 @@ function select(id, fly){
   S.selected = S.selected === id && !fly ? null : id;
   const t = S.byId.get(S.selected);
   if (t && fly){
-    lockExpandUntil = Date.now() + 450;
-    setPanelExpanded(false);
+    if (isMobile()) setMobileView('map');
     map.flyToBounds(t.bbox, { padding: [40,40], maxZoom: 15, duration: 0.6 });
   }
   redrawTrails(); renderList(); renderCompare();
-  if (t) centerRow(S.selected);
+  if (t && !isMobile()) centerRow(S.selected);
 }
 
 /* ---------- comparison ---------- */
@@ -1376,6 +1474,7 @@ function setGenPicking(on){
   if (GEN.picking && EDIT.active) setEditMode(false);
   $('genPick').setAttribute('aria-pressed', String(GEN.picking));
   $('genPick').textContent = GEN.picking ? 'Færdig med kort' : 'Vælg på kort';
+  if (GEN.picking && isMobile()) setMobileView('map');
   updateMapCursor();
   renderGenControls();
 }
@@ -1440,6 +1539,16 @@ function renderGenControls(){
   $('genRun').disabled = !GEN.running && !GEN.start && !areaReady;
   $('genRun').textContent = GEN.running ? 'Annullér' : (GEN.start ? 'Generér ruter' : 'Find ruter i området');
   $('genClear').hidden = !GEN.start && !GEN.vias.length && !S.genRoutes.length;
+
+  const pb = $('pickBanner');
+  if (pb){
+    pb.hidden = !GEN.picking;
+    if (GEN.picking){
+      $('pickBannerText').textContent = GEN.start
+        ? 'Tryk på kortet for via-punkter, eller træk nålene'
+        : 'Tryk på kortet for at sætte startpunkt';
+    }
+  }
 }
 function drawRoutes(){
   routesLayer.clearLayers();
@@ -1868,85 +1977,71 @@ function retheme(){ readTokens(); redrawTrails(); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', retheme);
 new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-/* ---------- mobile panel states (collapsed / normal / expanded) ---------- */
-const panelEl = document.querySelector('.panel');
-const grabEl = $('grab');
-let panelState = 'normal';
-let lockExpandUntil = 0;
-function setPanelState(next){
-  if (panelState === next) return;
-  panelState = next;
-  panelEl.classList.toggle('expanded', next === 'expanded');
-  panelEl.classList.toggle('collapsed', next === 'collapsed');
-  if (grabEl) grabEl.setAttribute('aria-expanded', String(next !== 'collapsed'));
+/* ---------- mobile navigation (Kort / Mine ture / Byg rute) ---------- */
+const appEl = document.querySelector('.app');
+const mobileMq = matchMedia('(max-width:760px)');
+const isMobile = () => mobileMq.matches;
+function setMobileView(view){
+  const v = (view === 'hikes' || view === 'build') ? view : 'map';
+  appEl.dataset.view = v;
+  ['Map', 'Hikes', 'Build'].forEach(k => {
+    const el = $('mnav' + k);
+    if (el) el.setAttribute('aria-selected', String(el.dataset.view === v));
+  });
+  if (v === 'hikes') setTab('hikes');
+  else if (v === 'build') setTab('build');
+  else setTimeout(() => map.invalidateSize(), 30);
 }
-function setPanelExpanded(exp){ setPanelState(exp ? 'expanded' : 'normal'); }
+function setPanelState(){ /* kept as no-op for legacy callers */ }
+function setPanelExpanded(){ /* kept as no-op for legacy callers */ }
 function centerRow(id){
   const row = document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
-  if (!row) return;
-  lockExpandUntil = Math.max(lockExpandUntil, Date.now() + 250);
-  row.scrollIntoView({ block: 'center' });
+  if (row) row.scrollIntoView({ block: 'center' });
 }
-$('scroll').addEventListener('scroll', () => {
-  if (Date.now() < lockExpandUntil) return;
-  const st = $('scroll').scrollTop;
-  if (panelState === 'normal' && st > 12) setPanelState('expanded');
-  else if (panelState === 'expanded' && st <= 2) setPanelState('normal');
-}, { passive: true });
-panelEl.addEventListener('transitionend', e => {
-  if (e.propertyName !== 'height') return;
-  map.invalidateSize();
-  if (panelState === 'normal' && S.selected) centerRow(S.selected);
+document.querySelector('.mnav')?.addEventListener('click', e => {
+  const b = e.target.closest('button[data-view]');
+  if (b) setMobileView(b.dataset.view);
 });
-map.getContainer().addEventListener('pointerdown', () => {
-  if (panelState === 'expanded') setPanelState('normal');
-}, { passive: true });
-
-let dragY = null, dragSource = null;
-function startDrag(src, y){ dragY = y; dragSource = src; }
-function endDrag(y){
-  if (dragY == null) return false;
-  const dy = y - dragY;
-  dragY = null;
-  if (Math.abs(dy) < 28) return false;
-  if (dy > 0){
-    if (panelState === 'expanded') setPanelState('normal');
-    else if (panelState === 'normal') setPanelState('collapsed');
+$('pickDone')?.addEventListener('click', () => {
+  setGenPicking(false);
+  if (isMobile()) setMobileView('build');
+});
+function renderMapCard(){
+  const card = $('mapCard');
+  if (!card) return;
+  const c = S.cand, t = S.byId.get(S.selected);
+  if (c){
+    const pct = c.totalKm ? Math.round(100 * c.knownKm / c.totalKm) : 0;
+    const nw = c.totalKm - c.knownKm;
+    $('mcTitle').textContent = c.name || 'Ruteforslag';
+    $('mcMeta').textContent = `${nf1.format(c.totalKm)} km · ${nf1.format(nw)} km nyt (${100 - pct}%)`;
+    $('mcDetails').onclick = () => setMobileView(c.genId ? 'build' : 'hikes');
+    $('mcClose').onclick = () => {
+      if (EDIT.active) setEditMode(false);
+      S.cand = null;
+      redrawTrails(); drawRoutes(); renderRoutes(); renderCompare(); saveUiState();
+    };
+    card.hidden = false;
+  } else if (t){
+    $('mcTitle').textContent = t.name;
+    $('mcMeta').textContent = `${fmtDate(t.date)} · ${nf1.format(t.km)} km${t.newKm != null ? ` · ${nf1.format(t.newKm)} km nyt` : ''}`;
+    $('mcDetails').onclick = () => setMobileView('hikes');
+    $('mcClose').onclick = () => {
+      S.selected = null;
+      redrawTrails(); renderList(); renderCompare();
+    };
+    card.hidden = false;
   } else {
-    if (panelState === 'collapsed') setPanelState('normal');
-    else if (panelState === 'normal') setPanelState('expanded');
+    card.hidden = true;
   }
-  return true;
 }
-[grabEl, document.querySelector('header')].forEach(el => {
-  if (!el) return;
-  el.addEventListener('pointerdown', e => {
-    if (e.target.closest('button,a,input')) return;
-    startDrag(el, e.clientY);
-  }, { passive: true });
-  el.addEventListener('pointerup', e => {
-    if (!endDrag(e.clientY) && (el === grabEl || panelState === 'collapsed') && !e.target.closest('button,a,input')){
-      setPanelState(panelState === 'normal' ? 'collapsed' : 'normal');
-    }
-  }, { passive: true });
-  el.addEventListener('pointercancel', () => { dragY = null; }, { passive: true });
-});
-if (grabEl) grabEl.addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setPanelState(panelState === 'normal' ? 'collapsed' : 'normal'); }
-});
-$('scroll').addEventListener('touchstart', e => {
-  if (e.touches.length === 1 && $('scroll').scrollTop <= 2) startDrag($('scroll'), e.touches[0].clientY);
-}, { passive: true });
-$('scroll').addEventListener('touchend', e => {
-  if (dragSource === $('scroll') && e.changedTouches.length && $('scroll').scrollTop <= 2){
-    const dy = e.changedTouches[0].clientY - dragY;
-    dragY = null;
-    if (dy > 36){
-      if (panelState === 'expanded') setPanelState('normal');
-      else if (panelState === 'normal') setPanelState('collapsed');
-    }
-  } else if (dragSource === $('scroll')) dragY = null;
-}, { passive: true });
+new MutationObserver(() => {
+  const b = $('genBadge'), mb = $('mnavBadge');
+  if (b && mb){ mb.textContent = b.textContent; mb.hidden = b.hidden; }
+}).observe($('genBadge'), { childList: true, attributes: true, attributeFilter: ['hidden'] });
+new MutationObserver(renderMapCard).observe($('compare'), { childList: true, subtree: true });
+new MutationObserver(renderMapCard).observe($('genDetail'), { childList: true, subtree: true });
+renderMapCard();
 
 /* ---------- boot ---------- */
 (async () => {
@@ -1958,6 +2053,20 @@ $('scroll').addEventListener('touchend', e => {
   else if (!CLIENT_ID) setStatus(driveMsg({ code: 'no_client' }), true);
   else setStatus(n ? `${n} ture fra sidste besøg. Log ind for at hente nye.` : 'Log ind med Google for at hente dine ture fra “Vandreture gpx”.');
 })();
+
+/* ---------- PWA service worker & GPX file handler ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  });
+}
+if ('launchQueue' in window){
+  window.launchQueue.setConsumer(async params => {
+    const h = params?.files?.[0];
+    if (!h) return;
+    try { const f = await h.getFile(); if (f) readFile(f); } catch {}
+  });
+}
 })();
 </script>
 </body>
