@@ -822,17 +822,12 @@ function renderYears(){
 }
 $('years').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const y = b.dataset.y; S.hiddenYears.has(y) ? S.hiddenYears.delete(y) : S.hiddenYears.add(y); renderYears(); renderList(); redrawTrails(); saveUiState(); });
 
-const isAndroid = /Android/i.test(navigator.userAgent);
 function photosUrl(date){
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return '';
-  const ymd = date.replace(/-/g, '');
-  const path = `photos.google.com/search/%23date_range%3A${ymd}-${ymd}`;
-  const web = `https://${path}`;
-  return isAndroid ? `intent://${path}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(web)};end` : web;
+  return /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? `https://photos.google.com/search/${date}` : '';
 }
 function photosLinkHtml(date){
   const url = photosUrl(date);
-  return url ? `<a class="btn" href="${url}"${isAndroid ? '' : ' target="_blank" rel="noopener"'}>Google Fotos</a>` : '';
+  return url ? `<a class="btn" href="${url}" target="_blank" rel="noopener">Google Fotos</a>` : '';
 }
 function renderList(){
   if (!S.tracks.length){ return; }
@@ -2045,8 +2040,6 @@ function renderMapCard(){
     if (photosEl){
       if (pUrl){
         photosEl.href = pUrl;
-        if (isAndroid){ photosEl.removeAttribute('target'); photosEl.removeAttribute('rel'); }
-        else { photosEl.target = '_blank'; photosEl.rel = 'noopener'; }
         photosEl.hidden = false;
       } else {
         photosEl.hidden = true;
